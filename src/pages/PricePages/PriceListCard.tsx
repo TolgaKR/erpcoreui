@@ -22,7 +22,7 @@ import { StockPriceListResponseDto, StockPriceListRequestDto, PriceDefinitionRes
 import { StockPriceDefRequestDto } from '../../types/stockPriceDef';
 import { UnitResponseDto } from '../../types/unit';
 import { StockCardResponseDto } from '../../types/stock';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -421,7 +421,7 @@ const PriceListCard: React.FC = () => {
   const currentPriceLists = filteredPriceLists.slice(startIndex, startIndex + itemsPerPage);
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4">
+    <div className="min-h-screen bg-gray-50 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
         {/* Notification */}
         {notification && (
@@ -449,25 +449,30 @@ const PriceListCard: React.FC = () => {
 
         {/* Header */}
         <div className="bg-white rounded border p-4 mb-4">
-          <div className="flex justify-between items-center">
-            <div>
-              <h1 className="text-lg font-semibold text-gray-900">Fiyat Listeleri</h1>
-              <p className="text-sm text-gray-600 mt-0.5">Stok fiyat listelerini yönetin</p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-slate-100 rounded-lg">
+                <Tag className="w-5 h-5 text-slate-700" />
+              </div>
+              <div>
+                <h1 className="text-lg font-semibold text-gray-900">Fiyat Listeleri</h1>
+                <p className="text-sm text-gray-600 mt-0.5">Stok fiyat listelerini yönetin</p>
+              </div>
             </div>
-            <div className="flex space-x-2">
+            <div className="flex flex-wrap gap-2">
               <div className="flex border rounded">
                 <button
                   onClick={() => setViewMode('cards')}
-                  className={`px-3 py-1.5 text-xs font-medium ${
-                    viewMode === 'cards' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
+                  className={`px-3 py-1.5 text-xs font-medium rounded-l ${
+                    viewMode === 'cards' ? 'bg-slate-900 text-white' : 'text-gray-700 hover:bg-gray-50'
                   }`}
                 >
                   Kart
                 </button>
                 <button
                   onClick={() => setViewMode('table')}
-                  className={`px-3 py-1.5 text-xs font-medium ${
-                    viewMode === 'table' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
+                  className={`px-3 py-1.5 text-xs font-medium rounded-r ${
+                    viewMode === 'table' ? 'bg-slate-900 text-white' : 'text-gray-700 hover:bg-gray-50'
                   }`}
                 >
                   Tablo
@@ -476,7 +481,7 @@ const PriceListCard: React.FC = () => {
               <button
                 onClick={fetchPriceLists}
                 disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                className="inline-flex items-center px-3 py-1.5 border border-slate-200 rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
                 title="Listeyi yenile"
                 aria-label="Fiyat listelerini yenile"
               >
@@ -486,7 +491,7 @@ const PriceListCard: React.FC = () => {
               <button
                 onClick={() => setIsModalOpen(true)}
                 disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border-transparent rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-slate-500"
+                className="inline-flex items-center px-3 py-1.5 border border-transparent rounded text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
                 aria-label="Yeni fiyat listesi oluştur"
               >
                 <Plus className="w-3 h-3 mr-1" />
@@ -511,8 +516,8 @@ const PriceListCard: React.FC = () => {
           </div>
           <div className="bg-white rounded border p-3">
             <div className="flex items-center">
-              <div className="p-1.5 bg-emerald-100 rounded mr-3">
-                <CheckCircle className="w-4 h-4 text-emerald-600" />
+              <div className="p-1.5 bg-slate-100 rounded mr-3">
+                <CheckCircle className="w-4 h-4 text-slate-700" />
               </div>
               <div>
                 <p className="text-xs text-gray-600">Aktif</p>
@@ -524,8 +529,8 @@ const PriceListCard: React.FC = () => {
           </div>
           <div className="bg-white rounded border p-3">
             <div className="flex items-center">
-              <div className="p-1.5 bg-red-100 rounded mr-3">
-                <AlertCircle className="w-4 h-4 text-red-600" />
+              <div className="p-1.5 bg-slate-100 rounded mr-3">
+                <AlertCircle className="w-4 h-4 text-slate-700" />
               </div>
               <div>
                 <p className="text-xs text-gray-600">Pasif</p>
@@ -537,8 +542,8 @@ const PriceListCard: React.FC = () => {
           </div>
           <div className="bg-white rounded border p-3">
             <div className="flex items-center">
-              <div className="p-1.5 bg-blue-100 rounded mr-3">
-                <Building2 className="w-4 h-4 text-blue-600" />
+              <div className="p-1.5 bg-slate-100 rounded mr-3">
+                <Building2 className="w-4 h-4 text-slate-700" />
               </div>
               <div>
                 <p className="text-xs text-gray-600">Global</p>
@@ -560,13 +565,13 @@ const PriceListCard: React.FC = () => {
                 placeholder="Fiyat listesi ara..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-7 w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
+                className="pl-7 w-full border border-slate-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400 focus:border-slate-400"
               />
             </div>
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
+              className="border border-slate-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400 focus:border-slate-400"
             >
               <option value="">Tüm Durumlar</option>
               <option value="active">Aktif</option>
@@ -585,7 +590,7 @@ const PriceListCard: React.FC = () => {
         {/* Content */}
         {isLoading ? (
           <div className="flex justify-center items-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-900"></div>
           </div>
         ) : viewMode === 'cards' ? (
           currentPriceLists.length > 0 ? (
@@ -594,8 +599,8 @@ const PriceListCard: React.FC = () => {
                 <div key={priceList.stockPriceListId} className="bg-white rounded border hover:shadow-sm transition-shadow p-3">
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center space-x-3">
-                      <div className="p-2 bg-blue-100 rounded-lg">
-                        <Tag className="w-5 h-5 text-blue-600" />
+                      <div className="p-2 bg-slate-100 rounded-lg">
+                        <Tag className="w-5 h-5 text-slate-700" />
                       </div>
                       <div>
                         <h3 className="font-semibold text-gray-900">{priceList.priceListName}</h3>
@@ -604,8 +609,8 @@ const PriceListCard: React.FC = () => {
                     </div>
                     <span className={`px-2 py-1 rounded-full text-xs font-medium ${
                       priceList.isActive 
-                        ? 'bg-green-100 text-green-800' 
-                        : 'bg-red-100 text-red-800'
+                        ? 'bg-slate-100 text-slate-700 border border-slate-200' 
+                        : 'bg-white text-slate-500 border border-slate-200'
                     }`}>
                       {priceList.isActive ? 'Aktif' : 'Pasif'}
                     </span>
@@ -615,9 +620,7 @@ const PriceListCard: React.FC = () => {
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500">Tip:</span>
                       <span className={`text-xs px-2 py-1 rounded-full font-medium ${
-                        priceList.companyId 
-                          ? 'bg-blue-100 text-blue-800' 
-                          : 'bg-green-100 text-green-800'
+                        'bg-slate-100 text-slate-700 border border-slate-200'
                       }`}>
                         {priceList.companyId ? 'Şirkete Özel' : 'Global'}
                       </span>
@@ -655,7 +658,7 @@ const PriceListCard: React.FC = () => {
                               <span className="font-medium">{priceDef.stockPrice} {priceDef.currency}</span>
                               <button
                                 onClick={() => openPriceDefModal(priceList, priceDef)}
-                                className="text-blue-600 hover:text-blue-800"
+                                className="text-slate-600 hover:text-slate-900"
                               >
                                 <Edit className="w-3 h-3" />
                               </button>
@@ -692,7 +695,7 @@ const PriceListCard: React.FC = () => {
                     <div className="flex items-center space-x-1">
                       <button
                         onClick={() => handleToggleStatus(priceList.stockPriceListId, priceList.isActive)}
-                        className={`px-2 py-1 text-xs rounded border text-gray-700 hover:bg-gray-50 ${priceList.isActive ? 'border-red-200' : 'border-green-200'}`}
+                        className="px-2 py-1 text-xs rounded border border-slate-200 text-gray-700 hover:bg-gray-50"
                       >
                         {priceList.isActive ? 'Pasifleştir' : 'Aktifleştir'}
                       </button>
@@ -760,9 +763,7 @@ const PriceListCard: React.FC = () => {
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="flex items-center space-x-2">
                             <span className={`text-xs px-2 py-1 rounded-full font-medium ${
-                              priceList.companyId 
-                                ? 'bg-blue-100 text-blue-800' 
-                                : 'bg-green-100 text-green-800'
+                              'bg-slate-100 text-slate-700 border border-slate-200'
                             }`}>
                               {priceList.companyId ? 'Özel' : 'Global'}
                             </span>
@@ -778,8 +779,8 @@ const PriceListCard: React.FC = () => {
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
                             priceList.isActive 
-                              ? 'bg-green-100 text-green-800' 
-                              : 'bg-red-100 text-red-800'
+                              ? 'bg-slate-100 text-slate-700 border border-slate-200' 
+                              : 'bg-white text-slate-500 border border-slate-200'
                           }`}>
                             {priceList.isActive ? 'Aktif' : 'Pasif'}
                           </span>
@@ -797,13 +798,13 @@ const PriceListCard: React.FC = () => {
                             </button>
                             <button
                               onClick={() => openEditModal(priceList)}
-                              className="text-blue-600 hover:text-blue-900"
+                              className="text-slate-600 hover:text-slate-900"
                             >
                               <Edit className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => handleToggleStatus(priceList.stockPriceListId, priceList.isActive)}
-                              className={`px-2 py-1 text-xs rounded border text-gray-700 hover:bg-gray-50 ${priceList.isActive ? 'border-red-200' : 'border-green-200'}`}
+                              className="px-2 py-1 text-xs rounded border border-slate-200 text-gray-700 hover:bg-gray-50"
                             >
                               {priceList.isActive ? 'Pasifleştir' : 'Aktifleştir'}
                             </button>

@@ -1,7 +1,7 @@
 import axiosInstance from '../config/axiosConfig';
 import { CreditCardRequestDto, CreditCardResponseDto } from '../types/creditCard';
 
-const API_URL = '/api/credit-cards'; // Backend endpoint
+const API_URL = '/v1/credit-cards'; // Backend endpoint
 
 export const CreditCardService = {
   // Belirli bir şirket ve şubeye ait tüm kredi kartlarını getirir.
@@ -58,6 +58,51 @@ export const CreditCardService = {
     }
   }
 };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

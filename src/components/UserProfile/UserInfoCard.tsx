@@ -3,7 +3,7 @@ import { Modal } from "../ui/modal";
 import Button from "../ui/button/Button";
 import Input from "../form/input/InputField";
 import Label from "../form/Label";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from '../../context';
 
 export default function UserInfoCard() {
   const { isOpen, openModal, closeModal } = useModal();

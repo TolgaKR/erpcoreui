@@ -1,7 +1,7 @@
 import { apiRequestWithHeaders } from './api';
 import { UserDepartmentRequestDto, UserDepartmentResponseDto } from '../types/userDepartment.ts';
 
-const API_URL = '/user-departments';
+const API_URL = '/v1/user-departments';
 
 // Yeni bir departman oluşturur. (POST /api/user-departments)
 export const createDepartment = (request: UserDepartmentRequestDto) => {

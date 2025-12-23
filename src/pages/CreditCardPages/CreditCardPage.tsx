@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Plus, Search, Edit, Trash2, CreditCard,
-  Download, AlertCircle, CheckCircle
+  Download, AlertCircle, CheckCircle, Package, Filter, X
 } from 'lucide-react';
 import CreditCardModal from '../../modals/creditcard/CreditCardModal';
 import { CreditCardResponseDto, CreditCardRequestDto } from '../../types/creditCard';
 import { BankResponseDto } from '../../types/bank';
 import { CreditCardService } from '../../services/creditCardService';
 import { BankService } from '../../services/bankService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -22,7 +22,6 @@ const CreditCardPage: React.FC = () => {
   const [filteredCards, setFilteredCards] = useState<CreditCardResponseDto[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedBankId, setSelectedBankId] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<CreditCardResponseDto | null>(null);
@@ -72,15 +71,14 @@ const CreditCardPage: React.FC = () => {
         card.creditcardName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         card.creditcardNumber.toLowerCase().includes(searchTerm.toLowerCase());
       
-      const matchesBank = !selectedBankId || card.bankId === selectedBankId;
       const matchesStatus = !selectedStatus ||
         (selectedStatus === 'ACTIVE' && card.isActive) ||
         (selectedStatus === 'INACTIVE' && !card.isActive);
 
-      return matchesSearch && matchesBank && matchesStatus;
+      return matchesSearch && matchesStatus;
     });
     setFilteredCards(filtered);
-  }, [searchTerm, selectedBankId, selectedStatus, creditCards]);
+  }, [searchTerm, selectedStatus, creditCards]);
 
   const validateForm = (data: CreditCardRequestDto): boolean => {
     const errors: FormErrors = {};
@@ -206,49 +204,58 @@ const CreditCardPage: React.FC = () => {
       <div className="max-w-7xl mx-auto">
         {/* Notification */}
         {notification && (
-          <div className={`fixed top-4 right-4 z-50 p-4 rounded-md shadow-lg ${notification.type === 'success' ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'}`}>
+          <div className={`fixed top-4 right-4 z-50 p-3 rounded border shadow-lg text-sm transition-all ${
+            notification.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-red-50 border-red-200 text-red-800'
+          }`}>
             <div className="flex items-center">
               {notification.type === 'success' ? (
-                <CheckCircle className="w-4 h-4 text-green-600 mr-2" />
+                <CheckCircle className="w-4 h-4 mr-2" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-red-600 mr-2" />
+                <AlertCircle className="w-4 h-4 mr-2" />
               )}
-              <span className={`text-xs font-medium ${notification.type === 'success' ? 'text-green-800' : 'text-red-800'}`}>
-                {notification.message}
-              </span>
+              <span>{notification.message}</span>
+              <button onClick={() => setNotification(null)} className="ml-2 text-gray-500 hover:text-gray-700">
+                <X className="w-3 h-3" />
+              </button>
             </div>
           </div>
         )}
 
         {/* Header */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
+        <div className="bg-white rounded border p-4 mb-4">
           <div className="flex justify-between items-center">
             <div>
               <h1 className="text-lg font-semibold text-gray-900">Kredi Kartı Yönetimi</h1>
               <p className="text-sm text-gray-600 mt-0.5">Kredi kartlarınızı görüntüleyin ve yönetin</p>
             </div>
             <div className="flex space-x-2">
-              <div className="flex border border-gray-300 rounded-md">
+              <div className="flex border rounded">
                 <button
                   onClick={() => setViewMode('cards')}
-                  className={`px-3 py-1.5 text-xs font-medium ${viewMode === 'cards' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'}`}
+                  className={`px-3 py-1.5 text-xs font-medium ${
+                    viewMode === 'cards' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
                 >
-                  Kart Görünümü
+                  Kart
                 </button>
                 <button
                   onClick={() => setViewMode('table')}
-                  className={`px-3 py-1.5 text-xs font-medium ${viewMode === 'table' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'}`}
+                  className={`px-3 py-1.5 text-xs font-medium ${
+                    viewMode === 'table' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
                 >
-                  Tablo Görünümü
+                  Tablo
                 </button>
               </div>
               <button
                 onClick={exportData}
                 disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border border-gray-300 rounded-md shadow-sm text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+                className="inline-flex items-center px-3 py-1.5 border rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
               >
                 <Download className="w-3 h-3 mr-1" />
-                CSV İndir
+                CSV
               </button>
               <button
                 onClick={() => {
@@ -256,179 +263,162 @@ const CreditCardPage: React.FC = () => {
                   setIsModalOpen(true);
                 }}
                 disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border border-transparent rounded-md shadow-sm text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
+                className="inline-flex items-center px-3 py-1.5 border-0 rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
               >
                 <Plus className="w-3 h-3 mr-1" />
-                Yeni Kart Ekle
+                Yeni Kart
               </button>
             </div>
           </div>
         </div>
 
         {/* Statistics Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Toplam Kart</p>
-              <p className="text-lg font-semibold text-gray-900">{creditCards.length}</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+          <div className="bg-white p-3 rounded border">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-slate-100 rounded flex items-center justify-center flex-shrink-0">
+                <Package className="w-5 h-5 text-slate-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-500 mb-0.5">Toplam</p>
+                <p className="text-lg font-semibold text-gray-900">{creditCards.length}</p>
+              </div>
             </div>
           </div>
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Aktif Kart</p>
-              <p className="text-lg font-semibold text-green-600">
-                {creditCards.filter(card => card.isActive).length}
-              </p>
+          <div className="bg-white p-3 rounded border">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-gray-500 mb-0.5">Aktif</p>
+                <p className="text-lg font-semibold text-green-600">
+                  {creditCards.filter(card => card.isActive).length}
+                </p>
+              </div>
+              <div className="w-10 h-10 bg-green-100 rounded flex items-center justify-center">
+                <CheckCircle className="w-5 h-5 text-green-600" />
+              </div>
             </div>
           </div>
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Pasif Kart</p>
-              <p className="text-lg font-semibold text-red-600">
-                {creditCards.filter(card => !card.isActive).length}
-              </p>
-            </div>
-          </div>
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Banka Sayısı</p>
-              <p className="text-lg font-semibold text-gray-900">{banks.length}</p>
+          <div className="bg-white p-3 rounded border">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-gray-500 mb-0.5">Pasif</p>
+                <p className="text-lg font-semibold text-red-600">
+                  {creditCards.filter(card => !card.isActive).length}
+                </p>
+              </div>
+              <div className="w-10 h-10 bg-red-100 rounded flex items-center justify-center">
+                <AlertCircle className="w-5 h-5 text-red-600" />
+              </div>
             </div>
           </div>
         </div>
 
         {/* Search and Filters */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div className="md:col-span-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <input
-                  type="text"
-                  placeholder="Kart sahibi, numara ile ara..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
-                />
-              </div>
+        <div className="bg-white rounded border p-4 mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <input
+                type="text"
+                placeholder="Kart sahibi, numara ile ara..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
+              />
             </div>
-
-            <select
-              value={selectedBankId}
-              onChange={(e) => setSelectedBankId(e.target.value)}
-              className="px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500"
-            >
-              <option value="">Tüm Bankalar</option>
-              {banks.map(bank => (
-                <option key={bank.bankId} value={bank.bankId}>{bank.bankName}</option>
-              ))}
-            </select>
-
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500"
+              className="px-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
             >
               <option value="">Tüm Durumlar</option>
               <option value="ACTIVE">Aktif</option>
               <option value="INACTIVE">Pasif</option>
             </select>
-
-            <div className="text-xs text-gray-600 flex items-center">
-              <span className="font-medium">{filteredCards.length}</span>
-              <span className="ml-1">kart bulundu</span>
-            </div>
           </div>
         </div>
 
         {/* Content Area */}
         {isLoading ? (
-          <div className="bg-white rounded-lg shadow-sm p-8">
-            <div className="flex justify-center items-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div>
-              <span className="ml-3 text-gray-600">Yükleniyor...</span>
-            </div>
+          <div className="bg-white rounded border p-12 text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-slate-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Veriler yükleniyor...</p>
           </div>
         ) : filteredCards.length === 0 ? (
-          <div className="bg-white rounded-lg shadow-sm p-8 text-center">
-            <CreditCard className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">Kredi kartı bulunamadı</h3>
-            <p className="text-gray-600 mb-4">
+          <div className="bg-white rounded border p-12 text-center">
+            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Package className="w-8 h-8 text-gray-400" />
+            </div>
+            <h3 className="text-base font-medium text-gray-900 mb-2">Kredi kartı bulunamadı</h3>
+            <p className="text-sm text-gray-600 mb-6">
               {searchTerm ? 'Arama kriterlerinize uygun kart bulunamadı.' : 'Henüz kredi kartı eklenmemiş.'}
             </p>
-            <button
-              onClick={() => {
-                setEditingCard(null);
-                setIsModalOpen(true);
-              }}
-              className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-slate-600 hover:bg-slate-700"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              İlk Kartı Ekle
-            </button>
+            {!searchTerm && (
+              <button
+                onClick={() => {
+                  setEditingCard(null);
+                  setIsModalOpen(true);
+                }}
+                className="inline-flex items-center px-4 py-2 border-0 rounded text-sm font-medium text-white bg-slate-600 hover:bg-slate-700"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                İlk Kartı Ekle
+              </button>
+            )}
           </div>
         ) : (
           <>
             {/* Cards View */}
             {viewMode === 'cards' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mb-4">
                 {filteredCards.map((card) => (
-                  <div key={card.creditCardId} className="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-                    <div className="p-4 border-b border-gray-100">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-center space-x-2">
-                            <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center">
-                              <CreditCard className="w-5 h-5 text-slate-600" />
-                            </div>
-                            <div>
-                              <h3 className="text-sm font-medium text-gray-900">
-                                {card.creditcardName}
-                              </h3>
-                              <p className="text-xs text-gray-500">**** **** **** {card.creditcardNumber.slice(-4)}</p>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex space-x-1">
-                          <button
-                            onClick={() => handleEdit(card)}
-                            className="p-1.5 text-gray-400 hover:text-slate-600 hover:bg-slate-50 rounded"
-                          >
-                            <Edit className="w-3 h-3" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(card.creditCardId)}
-                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      </div>
-                      <div className="mt-2">
-                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                          card.isActive
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-red-100 text-red-800'
-                        }`}>
-                          {card.isActive ? 'Aktif' : 'Pasif'}
-                        </span>
+                  <div key={card.creditCardId} className="bg-white rounded border hover:shadow-sm transition-shadow p-3">
+                    <div className="flex justify-between items-start mb-2">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border bg-slate-100 text-slate-700 border-slate-200">
+                        Kredi Kartı
+                      </span>
+                      <div className="flex space-x-1">
+                        <button
+                          onClick={() => handleEdit(card)}
+                          disabled={isLoading}
+                          className="text-slate-600 hover:text-slate-800 disabled:opacity-50"
+                        >
+                          <Edit className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(card.creditCardId)}
+                          disabled={isLoading}
+                          className="text-red-600 hover:text-red-800 disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
                       </div>
                     </div>
-                    <div className="p-4 space-y-2">
-                      {card.bankName && (
-                        <div className="flex items-center justify-between text-xs text-gray-500">
-                          <span>Banka:</span>
-                          <span className="font-medium text-gray-900">{card.bankName}</span>
-                        </div>
-                      )}
-                      <div className="flex items-center justify-between text-xs text-gray-500">
-                        <span>Son Kullanma:</span>
-                        <span className="font-medium text-gray-900">{card.creditcardlastDate}</span>
+                    
+                    <div className="space-y-1.5 mb-2">
+                      <div className="text-xs text-gray-500">
+                        <span className="font-medium text-gray-700">Kart No:</span> **** **** **** {card.creditcardNumber.slice(-4)}
                       </div>
-                      <div className="flex items-center justify-between text-xs text-gray-500">
-                        <span>CVV:</span>
-                        <span className="font-medium text-gray-900">***</span>
+                      <h3 className="font-medium text-gray-900 text-sm">{card.creditcardName}</h3>
+                      <div className="text-xs text-gray-500">
+                        <span className="font-medium text-gray-700">Banka:</span> {card.bankName || '-'}
                       </div>
+                      <div className="text-xs text-gray-500">
+                        <span className="font-medium text-gray-700">Son Kullanma:</span> {card.creditcardlastDate}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t pt-2">
+                      <span className="text-xs text-gray-500">
+                        CVV: ***
+                      </span>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${
+                        card.isActive 
+                          ? 'bg-emerald-100 text-emerald-700 border-emerald-200' 
+                          : 'bg-red-100 text-red-700 border-red-200'
+                      }`}>
+                        {card.isActive ? 'Aktif' : 'Pasif'}
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -437,27 +427,27 @@ const CreditCardPage: React.FC = () => {
 
             {/* Table View */}
             {viewMode === 'table' && (
-              <div className="bg-white rounded-lg shadow-sm overflow-hidden mb-6">
+              <div className="bg-white rounded border overflow-hidden mb-4">
                 <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           Kart Sahibi
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           Kart Numarası
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           Son Kullanma
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           Banka
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           Durum
                         </th>
-                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                           İşlemler
                         </th>
                       </tr>
@@ -465,43 +455,47 @@ const CreditCardPage: React.FC = () => {
                     <tbody className="bg-white divide-y divide-gray-200">
                       {filteredCards.map((card) => (
                         <tr key={card.creditCardId} className="hover:bg-gray-50">
-                          <td className="px-6 py-4 whitespace-nowrap">
+                          <td className="px-4 py-3 whitespace-nowrap">
                             <div className="flex items-center">
-                              <div className="w-8 h-8 bg-slate-100 rounded-full flex items-center justify-center mr-3">
-                                <CreditCard className="w-4 h-4 text-slate-600" />
+                              <div className="p-1 bg-slate-100 rounded mr-3">
+                                <CreditCard className="w-3 h-3 text-slate-600" />
                               </div>
                               <div className="text-sm font-medium text-gray-900">
                                 {card.creditcardName}
                               </div>
                             </div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
+                          <td className="px-4 py-3 whitespace-nowrap">
                             <div className="text-sm text-gray-900">**** **** **** {card.creditcardNumber.slice(-4)}</div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
+                          <td className="px-4 py-3 whitespace-nowrap">
                             <div className="text-sm text-gray-900">{card.creditcardlastDate}</div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
+                          <td className="px-4 py-3 whitespace-nowrap">
                             <div className="text-sm text-gray-900">{card.bankName || '-'}</div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${card.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${
+                              card.isActive 
+                                ? 'bg-emerald-100 text-emerald-700 border-emerald-200' 
+                                : 'bg-red-100 text-red-700 border-red-200'
+                            }`}>
                               {card.isActive ? 'Aktif' : 'Pasif'}
                             </span>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-right">
+                          <td className="px-4 py-3 whitespace-nowrap text-right">
                             <div className="flex space-x-2 justify-end">
                               <button
                                 onClick={() => handleEdit(card)}
-                                className="text-gray-400 hover:text-blue-600"
+                                className="text-slate-600 hover:text-slate-800"
                               >
-                                <Edit className="w-4 h-4" />
+                                <Edit className="w-3 h-3" />
                               </button>
                               <button
                                 onClick={() => handleDelete(card.creditCardId)}
-                                className="text-gray-400 hover:text-red-600"
+                                className="text-red-600 hover:text-red-800"
                               >
-                                <Trash2 className="w-4 h-4" />
+                                <Trash2 className="w-3 h-3" />
                               </button>
                             </div>
                           </td>

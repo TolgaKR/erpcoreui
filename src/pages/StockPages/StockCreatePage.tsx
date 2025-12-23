@@ -12,9 +12,10 @@ import {
   Plus,
   Trash
 } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 import { apiRequest } from '../../services/api';
 import { StockCardRequestDto } from '../../types/stock';
+import { TaxService } from '../../services/taxService';
 
 interface StockRequest {
   stockId?: string;
@@ -57,6 +58,14 @@ interface PriceItem {
   name: string;
   amount: number | '';
   currency: string;
+}
+
+interface BarcodeItem {
+  barcodeCode?: string; // Sistem kodu (opsiyonel)
+  barcodeValue: string; // Fiziksel barkod numarası
+  barcodeTypeId?: string;
+  barcodeMaster: boolean;
+  unitId?: string;
 }
 
 interface TokenUserExtras {
@@ -105,12 +114,13 @@ const StockCreatePage: React.FC = () => {
   const [categoryOptions, setCategoryOptions] = useState<{ value: string; label: string }[]>([]);
   const [priceTypeOptions, setPriceTypeOptions] = useState<{ value: string; label: string }[]>([]);
   const [barcodeTypeOptions, setBarcodeTypeOptions] = useState<{ value: string; label: string }[]>([]);
+  const [taxOptions, setTaxOptions] = useState<{ value: string; label: string }[]>([]);
 
   // extra collections
   const [prices, setPrices] = useState<PriceItem[]>([
     { name: 'Standart', amount: 0, currency: 'TRY' }
   ]);
-  const [barcodes, setBarcodes] = useState<string[]>(['']);
+  const [barcodes, setBarcodes] = useState<BarcodeItem[]>([]);
 
   // Prefill createdUserId, branchCode, companyCode from token/user
   useEffect(() => {
@@ -121,9 +131,15 @@ const StockCreatePage: React.FC = () => {
       setFormData(prev => ({
         ...prev,
         createdUserId: String((user?.id ?? localUser?.id) ?? ''),
-        branchId: localUser?.branchCode ?? prev.branchId,
-        companyId: localUser?.companyCode ?? prev.companyId,
+        branchId: user?.branchId || localUser?.branchCode || prev.branchId,
+        companyId: user?.companyId || localUser?.companyCode || prev.companyId,
       }));
+      
+      console.log('👤 Kullanıcı bilgileri yüklendi:', {
+        userId: user?.id,
+        companyId: user?.companyId || localUser?.companyCode,
+        branchId: user?.branchId || localUser?.branchCode,
+      });
     }
   }, [user]);
 
@@ -233,6 +249,63 @@ const StockCreatePage: React.FC = () => {
     })();
   }, [formData.barcodeTypeId]);
 
+  // Fetch taxes (Vergileri Yükle)
+  useEffect(() => {
+    (async () => {
+      try {
+        // user.companyId veya formData.companyId kullan
+        const companyId = user?.companyId || formData.companyId;
+        
+        console.log('🔍 Vergi yükleme başlıyor...');
+        console.log('  - Company ID:', companyId);
+        console.log('  - user.companyId:', user?.companyId);
+        console.log('  - formData.companyId:', formData.companyId);
+        
+        if (!companyId) {
+          console.warn('⚠️ Company ID yok, vergi listesi yüklenemedi');
+          return;
+        }
+        
+        const taxes = await TaxService.getAllTaxesByCompany(companyId);
+        console.log('📊 Backend\'den gelen vergiler:', taxes);
+        
+        if (!taxes || taxes.length === 0) {
+          console.warn('⚠️ Hiç vergi bulunamadı!');
+          setTaxOptions([{ value: '18', label: 'KDV %18 (Default)' }]);
+          return;
+        }
+        
+        // Sadece aktif vergileri göster
+        const activeTaxes = taxes.filter(t => t.isActive);
+        console.log('✅ Aktif vergiler:', activeTaxes);
+        
+        if (activeTaxes.length === 0) {
+          console.warn('⚠️ Aktif vergi yok!');
+          setTaxOptions([{ value: '18', label: 'KDV %18 (Default)' }]);
+          return;
+        }
+        
+        const options = activeTaxes.map(tax => ({ 
+          value: String(tax.taxRate), 
+          label: `${tax.taxName} (%${tax.taxRate})` 
+        }));
+        
+        console.log('🎯 Oluşturulan vergi seçenekleri:', options);
+        setTaxOptions(options);
+        
+        // İlk vergiyi default olarak seç (sadece ilk yüklemede)
+        if (activeTaxes.length > 0 && (formData.stockTaxRate === 18 || formData.stockTaxRate === null)) {
+          setFormData(prev => ({ ...prev, stockTaxRate: activeTaxes[0].taxRate }));
+        }
+      } catch (e) {
+        console.error('❌ Vergi listesi alınamadı:', e);
+        // Hata durumunda default seçenek ekle
+        setTaxOptions([{ value: '18', label: 'KDV %18 (Default)' }]);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.companyId, formData.companyId]);
+
   // Fetch stock types
   const [stockTypeOptions, setStockTypeOptions] = useState<{ value: string; label: string }[]>([]);
   useEffect(() => {
@@ -323,12 +396,13 @@ const StockCreatePage: React.FC = () => {
       description: 'Stoğun ölçüm birimi'
     },
     stockTaxRate: {
-      label: 'KDV Oranı (%)',
-      placeholder: '18.00',
+      label: 'KDV Oranı',
+      placeholder: 'Vergi oranını seçin',
       maxLength: 0,
       required: true,
-      type: 'number',
-      description: 'Vergi oranı yüzde olarak'
+      type: 'select',
+      options: taxOptions,
+      description: 'Ürüne uygulanacak vergi oranı'
     },
     mainGroupId: {
       label: 'Ana Grup ID',
@@ -492,12 +566,37 @@ const StockCreatePage: React.FC = () => {
   };
 
   // Barcodes handlers
-  const addBarcode = () => setBarcodes(prev => [...prev, '']);
+  const addBarcode = () => setBarcodes(prev => [...prev, { 
+    barcodeCode: '', // Sistem kodu (opsiyonel)
+    barcodeValue: '', // Fiziksel barkod
+    barcodeMaster: prev.length === 0, // İlk barkod otomatik master
+    unitId: formData.unitId 
+  }]);
   const removeBarcode = (index: number) => setBarcodes(prev => prev.filter((_, i) => i !== index));
-  const updateBarcode = (index: number, value: string) => setBarcodes(prev => prev.map((b, i) => i === index ? value : b));
+  const updateBarcode = (index: number, field: keyof BarcodeItem, value: string | boolean) => {
+    setBarcodes(prev => {
+      const next = prev.map((b, i) => (i === index ? { ...b, [field]: value } : b));
+      if (field !== 'barcodeMaster') return next;
+
+      if (value === true) {
+        // tek bir master
+        return prev.map((b, i) => ({ ...b, barcodeMaster: i === index }));
+      }
+
+      // son master'ı kapatmaya izin verme
+      const hasAnyMaster = next.some(b => b.barcodeMaster);
+      return hasAnyMaster ? next : prev;
+    });
+  };
 
   const handleSubmit = async () => {
     if (!validateForm()) {
+      return;
+    }
+
+    // Barkod varsa en az 1 ana barkod şart
+    if (barcodes.length > 0 && !barcodes.some(b => b.barcodeMaster)) {
+      alert('Lütfen barkodlardan birini "Ana Barkod" olarak işaretleyin.');
       return;
     }
 
@@ -522,19 +621,27 @@ const StockCreatePage: React.FC = () => {
         barcodeTypeId: formData.barcodeTypeId,
         shelfNo: formData.shelfNo,
         rackNo: formData.rackNo,
-        barcodes: barcodes.filter(b => b.trim() !== '').map(b => ({
-          barcodeValue: b,
-          barcodeStockCode: formData.stockCode,
-          barcodeMaster: false, // Defaulting to false, logic for master barcode needed if applicable
-          barcodeOrder: 0, // Defaulting to 0, needs proper ordering logic
-          isActive: true,
-          companyId: formData.companyId,
-          branchId: formData.branchId,
-          subMenuId: formData.subMenuId,
-          barcodeTypeId: formData.barcodeTypeId as string, // Assuming barcodeType is mandatory if barcodes are present
-          unitId: formData.unitId,
-          stockCardId: formData.stockId || '', // StockId will be set by backend on creation
-        })),
+        barcodes: barcodes
+          .filter(b => (b.barcodeValue || '').trim() !== '')
+          .map((b, idx) => {
+            const timestamp = Date.now().toString().slice(-6);
+            const generatedBarcodeCode = `BC-${formData.stockCode}-${timestamp}-${idx + 1}`;
+            const finalBarcodeCode = (b.barcodeCode && b.barcodeCode.trim() !== '') 
+              ? b.barcodeCode.trim() 
+              : generatedBarcodeCode;
+            
+            return {
+              barcodeCode: finalBarcodeCode, // MUTLAKA bir değer
+              barcodeValue: b.barcodeValue.trim(), // Fiziksel barkod
+              barcodeMaster: b.barcodeMaster || false,
+              isActive: true,
+              companyId: formData.companyId,
+              branchId: formData.branchId,
+              barcodeTypeId: formData.barcodeTypeId as string,
+              unitId: b.unitId || formData.unitId,
+              stockCardId: formData.stockId || '',
+            };
+          }),
         priceDefinitions: prices.filter(p => p.name.trim() !== '' && p.amount !== '').map(p => ({
           priceListId: '', // This will be set on the backend for the newly created price list
           stockCardId: '', // This will be set on the backend
@@ -584,10 +691,10 @@ const StockCreatePage: React.FC = () => {
             rackNo: '',
           });
           setPrices([{ name: 'Standart', amount: 0, currency: 'TRY' }]);
-          setBarcodes(['']);
+          setBarcodes([]);
         }, 1500);
       } else {
-        const message = !('ok' in res) || res.ok ? 'Kayıt başarısız' : (res.message ?? 'Kayıt başarısız');
+        const message = res.ok ? 'Kayıt başarısız' : (('message' in res ? res.message : undefined) ?? 'Kayıt başarısız');
         throw new Error(message);
       }
     } catch (error) {
@@ -630,6 +737,7 @@ const StockCreatePage: React.FC = () => {
       field === 'unitId' ? unitOptions :
       field === 'priceTypeId' ? priceTypeOptions :
       field === 'barcodeTypeId' ? barcodeTypeOptions :
+      field === 'stockTaxRate' ? taxOptions :
       undefined
     );
 
@@ -673,25 +781,45 @@ const StockCreatePage: React.FC = () => {
           </div>
         );
 
-      case 'select':
+      case 'select': {
+        const options = dynamicOptions || config.options || [];
         return (
           <div className="space-y-2">
             <select
-              value={value as string}
-              onChange={(e) => handleInputChange(field, e.target.value)}
+              value={field === 'stockTaxRate' ? String(value) : (value as string)}
+              onChange={(e) => {
+                // stockTaxRate için number'a çevir
+                const newValue = field === 'stockTaxRate' ? parseFloat(e.target.value) : e.target.value;
+                handleInputChange(field, newValue);
+              }}
               className={baseClasses}
             >
-              {(dynamicOptions || config.options || []).map(option => (
+              {/* Vergi için özel durum: Eğer liste boşsa uyarı göster */}
+              {field === 'stockTaxRate' && options.length === 0 && (
+                <option value="">Vergi listesi yükleniyor...</option>
+              )}
+              
+              {options.map(option => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
             </select>
+            
+            {/* Vergi yüklenemezse uyarı */}
+            {field === 'stockTaxRate' && options.length === 0 && (
+              <div className="flex items-center space-x-1 text-xs text-amber-600">
+                <AlertCircle className="w-3 h-3" />
+                <span>Vergi listesi yüklenemedi. Lütfen sayfayı yenileyin.</span>
+              </div>
+            )}
+            
             <div className="text-xs text-gray-500">{config.description}</div>
           </div>
         );
+      }
 
-      case 'checkbox':
+      case 'checkbox': {
         return (
           <div className="space-y-2">
             <div className="flex items-center space-x-2">
@@ -706,6 +834,7 @@ const StockCreatePage: React.FC = () => {
             <div className="text-xs text-gray-500">{config.description}</div>
           </div>
         );
+      }
 
       default:
         return null;
@@ -739,7 +868,7 @@ const StockCreatePage: React.FC = () => {
                     <Package className="w-8 h-8 text-blue-600" />
                   </div>
                   <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Yeni Stok Kartı Oluştur</h1>
+                    <h1 className="text-2xl font-bold text-gray-900">Yeni Stoks Kartı Oluştur</h1>
                     <p className="text-gray-600">Sistem için yeni bir stok kartı tanımlayın</p>
                   </div>
                 </div>
@@ -1043,9 +1172,14 @@ const StockCreatePage: React.FC = () => {
             {/* Barkodlar */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200">
               <div className="p-6 border-b border-gray-200 flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <Tag className="w-5 h-5 text-gray-600" />
-                  <h2 className="text-lg font-semibold text-gray-900">Barkodlar</h2>
+                <div>
+                  <div className="flex items-center space-x-2">
+                    <Tag className="w-5 h-5 text-gray-600" />
+                    <h2 className="text-lg font-semibold text-gray-900">Barkodlar</h2>
+                  </div>
+                  <p className="text-sm text-gray-500 mt-1">
+                    Bir ürünün birden fazla barkodu olabilir. Ana barkodu işaretleyin.
+                  </p>
                 </div>
                 <button onClick={addBarcode} className="inline-flex items-center px-3 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700">
                   <Plus className="w-4 h-4 mr-1" /> Barkod Ekle
@@ -1066,24 +1200,68 @@ const StockCreatePage: React.FC = () => {
                   )}
                 </div>
                 {barcodes.map((b, idx) => (
-                  <div key={idx} className="grid grid-cols-1 md:grid-cols-6 gap-4 items-end">
-                    <div className="md:col-span-5">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Barkod</label>
-                      <input
-                        type="text"
-                        value={b}
-                        onChange={(e) => updateBarcode(idx, e.target.value)}
-                        className="w-full px-3 py-2 border rounded-lg"
-                        placeholder="Örn: 8690000000000"
-                      />
+                  <div key={idx} className="grid grid-cols-1 md:grid-cols-6 gap-4 items-end p-4 bg-gray-50 rounded-lg border border-gray-200 hover:border-gray-300 transition-colors">
+                    <div className="md:col-span-5 grid grid-cols-12 gap-4 items-end">
+                      {/* Master Checkbox */}
+                      <div className="col-span-1 flex flex-col items-center justify-end pb-2">
+                        <div className="relative group">
+                          <input
+                            type="radio"
+                            name="masterBarcode"
+                            checked={b.barcodeMaster || false}
+                            onChange={(e) => {
+                              // radio => tek seçim
+                              if (e.target.checked) {
+                                setBarcodes(prev => prev.map((barcode, i) => ({
+                                  ...barcode,
+                                  barcodeMaster: i === idx
+                                })));
+                              }
+                            }}
+                            className="w-5 h-5 text-blue-600 bg-white border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
+                            title="Ana Barkod"
+                          />
+                          <span className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-10">
+                            Ana Barkod
+                          </span>
+                        </div>
+                        {b.barcodeMaster && (
+                          <span className="text-xs text-blue-600 font-medium mt-1">Ana</span>
+                        )}
+                      </div>
+                      
+                      {/* Barcode Input */}
+                      <div className="col-span-11">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Barkod {b.barcodeMaster && <span className="text-blue-600">(Ana Barkod)</span>}
+                        </label>
+                        <input
+                          type="text"
+                          value={b.barcodeValue || ''}
+                          onChange={(e) => updateBarcode(idx, 'barcodeValue', e.target.value)}
+                          className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                          placeholder="Örn: 8690000000000"
+                        />
+                      </div>
                     </div>
                     <div className="flex justify-end">
-                      <button onClick={() => removeBarcode(idx)} className="inline-flex items-center px-3 py-2 text-sm border rounded hover:bg-gray-50">
+                      <button 
+                        onClick={() => removeBarcode(idx)} 
+                        className="inline-flex items-center px-3 py-2 text-sm border rounded hover:bg-gray-50 text-red-600 hover:text-red-800 hover:border-red-300 transition-colors"
+                        title="Barkodu sil"
+                      >
                         <Trash className="w-4 h-4 mr-1" /> Sil
                       </button>
                     </div>
                   </div>
                 ))}
+                {barcodes.length === 0 && (
+                  <div className="text-center py-8 text-gray-500 bg-gray-50 rounded-lg border border-gray-200">
+                    <Tag className="w-10 h-10 mx-auto mb-3 opacity-50" />
+                    <p className="text-sm">Henüz barkod eklenmedi</p>
+                    <p className="text-xs mt-1">Yukarıdaki "Barkod Ekle" butonuna tıklayın</p>
+                  </div>
+                )}
               </div>
             </div>
           </div>

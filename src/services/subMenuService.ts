@@ -1,7 +1,7 @@
 import { apiRequestWithHeaders } from './api';
 import { SubMenuRequestDto, SubMenuResponseDto } from '../types/subMenu.ts';
 
-const API_URL = '/sub-menus';
+const API_URL = '/v1/sub-menus';
 
 // Yeni bir alt menü oluşturur. (POST /api/sub-menus)
 export const createSubMenu = (request: SubMenuRequestDto, companyId?: string, userId?: string) => {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Search, Plus, Edit, Trash2, Filter, Download, CheckCircle, Package, Building, Users, Code, Calendar, AlertCircle, RefreshCw, ChevronDown
+  Plus, Edit, Trash2, Download, CheckCircle, AlertCircle, FileText, Package
 } from 'lucide-react';
 import StockMainGroupModal from '../../modals/stock/StockMainGroupModal';
 import StockSubMainGroupModal from '../../modals/stock/StockSubMainGroupModal';
@@ -8,7 +8,7 @@ import { getAllStockMainGroups, createStockMainGroup, updateStockMainGroup, dele
 import { getAllStockSubMainGroups, createStockSubMainGroup, updateStockSubMainGroup, deleteStockSubMainGroup } from '../../services/stockSubMainGroupService';
 import { StockMainGroupRequestDto, StockMainGroupResponseDto } from '../../types/stockMainGroup';
 import { StockSubMainGroupRequestDto, StockSubMainGroupResponseDto } from '../../types/stockSubMainGroup';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 // TypeScript interfaces
 interface FormErrors {
@@ -63,9 +63,10 @@ const StockMainSubGroupPage: React.FC = () => {
       } else {
         showNotification('error', result.message || 'Ana gruplar yüklenemedi');
       }
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Ana gruplar çekilirken hata oluştu:', error);
-      showNotification('error', 'Ana gruplar yüklenirken beklenmeyen bir hata oluştu.');
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message || 'Ana gruplar yüklenirken beklenmeyen bir hata oluştu.';
+      showNotification('error', errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -81,9 +82,10 @@ const StockMainSubGroupPage: React.FC = () => {
       } else {
         showNotification('error', result.message || 'Alt ana gruplar yüklenemedi');
       }
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Alt ana gruplar çekilirken hata oluştu:', error);
-      showNotification('error', 'Alt ana gruplar yüklenirken beklenmeyen bir hata oluştu.');
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message || 'Alt ana gruplar yüklenirken beklenmeyen bir hata oluştu.';
+      showNotification('error', errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -166,9 +168,10 @@ const StockMainSubGroupPage: React.FC = () => {
         } else {
           showNotification('error', result.message || 'Silme işlemi sırasında bir hata oluştu');
         }
-      } catch (error) {
+      } catch (error: unknown) {
         console.error('Silme işlemi sırasında hata oluştu:', error);
-        showNotification('error', 'Silme işlemi sırasında beklenmeyen bir hata oluştu.');
+        const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message || 'Silme işlemi sırasında beklenmeyen bir hata oluştu.';
+        showNotification('error', errorMessage);
       } finally {
         setIsLoading(false);
       }
@@ -209,9 +212,10 @@ const StockMainSubGroupPage: React.FC = () => {
           showNotification('error', result.message || 'Ekleme işlemi sırasında bir hata oluştu');
         }
       }
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Modal submit handler hatası:', error);
-      showNotification('error', 'Ekleme/Güncelleme işlemi sırasında beklenmeyen bir hata oluştu.');
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message || 'Ekleme/Güncelleme işlemi sırasında beklenmeyen bir hata oluştu.';
+      showNotification('error', errorMessage);
     } finally {
       setIsLoading(false);
       setIsMainModalOpen(false);
@@ -237,9 +241,10 @@ const StockMainSubGroupPage: React.FC = () => {
         } else {
           showNotification('error', result.message || 'Silme işlemi sırasında bir hata oluştu');
         }
-      } catch (error) {
+      } catch (error: unknown) {
         console.error('Silme işlemi sırasında hata oluştu:', error);
-        showNotification('error', 'Silme işlemi sırasında beklenmeyen bir hata oluştu.');
+        const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message || 'Silme işlemi sırasında beklenmeyen bir hata oluştu.';
+        showNotification('error', errorMessage);
       } finally {
         setIsLoading(false);
       }
@@ -248,10 +253,10 @@ const StockMainSubGroupPage: React.FC = () => {
 
   const handleSubModalSubmit = async (form: StockSubMainGroupRequestDto) => {
     const errors: FormErrors = {};
-    if (!form.subMainGroupCode?.trim()) errors.subMainGroupCode = 'Alt ana grup kodu gereklidir';
-    else if (form.subMainGroupCode.length > 50) errors.subMainGroupCode = 'Alt ana grup kodu maksimum 50 karakter olmalıdır';
-    if (!form.subMainGroupName?.trim()) errors.subMainGroupName = 'Alt ana grup adı gereklidir';
-    else if (form.subMainGroupName.length > 100) errors.subMainGroupName = 'Alt ana grup adı maksimum 100 karakter olmalıdır';
+    if (!form.subMainGroupCode?.trim()) errors.subMainGroupCode = 'Alt grup kodu gereklidir';
+    else if (form.subMainGroupCode.length > 50) errors.subMainGroupCode = 'Alt grup kodu maksimum 50 karakter olmalıdır';
+    if (!form.subMainGroupName?.trim()) errors.subMainGroupName = 'Alt grup adı gereklidir';
+    else if (form.subMainGroupName.length > 100) errors.subMainGroupName = 'Alt grup adı maksimum 100 karakter olmalıdır';
     if (!form.stockMainGroupId?.trim()) errors.stockMainGroupId = 'Ana grup seçimi gereklidir';
     
     if (Object.keys(errors).length > 0) {
@@ -260,30 +265,39 @@ const StockMainSubGroupPage: React.FC = () => {
       return;
     }
     
+    // Gerçek companyId ve branchId ile override et
+    const dataToSubmit = {
+      ...form,
+      branchId: user?.branchId || '',
+    };
+
+    console.log('📤 Submit edilen data:', dataToSubmit);
+    
     setFormErrors({});
     setIsLoading(true);
     
     try {
       if (editingSubMainGroup) {
-        const result = await updateStockSubMainGroup(editingSubMainGroup.subMainGroupId, form, user?.companyId, user?.id);
+        const result = await updateStockSubMainGroup(editingSubMainGroup.subMainGroupId, dataToSubmit, user?.companyId, user?.id);
         if (result.ok) {
-          showNotification('success', 'Alt ana grup başarıyla güncellendi');
+          showNotification('success', 'Alt grup başarıyla güncellendi');
           fetchSubMainGroups();
         } else {
           showNotification('error', result.message || 'Güncelleme işlemi sırasında bir hata oluştu');
         }
       } else {
-        const result = await createStockSubMainGroup(form, user?.companyId, user?.id);
+        const result = await createStockSubMainGroup(dataToSubmit, user?.companyId, user?.id);
         if (result.ok) {
-          showNotification('success', 'Yeni alt ana grup başarıyla eklendi');
+          showNotification('success', 'Yeni alt grup başarıyla eklendi');
           fetchSubMainGroups();
         } else {
           showNotification('error', result.message || 'Ekleme işlemi sırasında bir hata oluştu');
         }
       }
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Modal submit handler hatası:', error);
-      showNotification('error', 'Ekleme/Güncelleme işlemi sırasında beklenmeyen bir hata oluştu.');
+      const errorMessage = (error as { response?: { data?: { message?: string } } }).response?.data?.message || 'Ekleme/Güncelleme işlemi sırasında beklenmeyen bir hata oluştu.';
+      showNotification('error', errorMessage);
     } finally {
       setIsLoading(false);
       setIsSubModalOpen(false);
@@ -295,7 +309,7 @@ const StockMainSubGroupPage: React.FC = () => {
     const data = activeTab === 'main' ? filteredMainGroups : filteredSubMainGroups;
     const headers = activeTab === 'main' 
       ? ['Ana Grup Kodu', 'Ana Grup Adı', 'Aktif', 'Şirket', 'Oluşturan', 'Oluşturma Tarihi']
-      : ['Alt Ana Grup Kodu', 'Alt Ana Grup Adı', 'Ana Grup', 'Aktif', 'Şirket', 'Oluşturan', 'Oluşturma Tarihi'];
+      : ['Alt Grup Kodu', 'Alt Grup Adı', 'Ana Grup', 'Aktif', 'Şirket', 'Oluşturan', 'Oluşturma Tarihi'];
     
     const csvContent = [
       headers,
@@ -323,9 +337,9 @@ const StockMainSubGroupPage: React.FC = () => {
           ];
         }
       })
-    ].map(row => row.join(',')).join('\n');
+    ].map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
 
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = `${activeTab === 'main' ? 'ana_grup' : 'alt_ana_grup'}_listesi_${new Date().toISOString().split('T')[0]}.csv`;
@@ -333,572 +347,516 @@ const StockMainSubGroupPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Notification */}
-      {notification && (
-        <div className={`fixed top-4 right-4 z-30 p-4 rounded-md shadow-lg ${
-          notification.type === 'success' ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'
-        }`}>
-          <div className="flex items-center">
-            {notification.type === 'success' ? (
-              <CheckCircle className="w-4 h-4 text-green-600 mr-2" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-red-600 mr-2" />
-            )}
-            <span className={`text-xs font-medium ${
-              notification.type === 'success' ? 'text-green-800' : 'text-red-800'
-            }`}>
-              {notification.message}
-            </span>
+    <div className="min-h-screen bg-gray-50 p-4">
+      <div className="max-w-7xl mx-auto">
+        {/* Notification */}
+        {notification && (
+          <div className={`fixed top-4 right-4 z-50 p-3 rounded border shadow-lg text-sm ${
+            notification.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800'
+          }`}>
+            <div className="flex items-center">
+              {notification.type === 'success' ? (
+                <CheckCircle className="w-4 h-4 mr-2" />
+              ) : (
+                <AlertCircle className="w-4 h-4 mr-2" />
+              )}
+              <span>{notification.message}</span>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Tab Navigation */}
-      <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="flex space-x-8">
+        {/* Tab Navigation */}
+        <div className="bg-white rounded border p-4 mb-4">
+          <div className="flex space-x-6">
             <button
               onClick={() => setActiveTab('main')}
-              className={`py-4 px-1 border-b-2 font-medium text-sm ${
+              className={`flex items-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors ${
                 activeTab === 'main'
-                  ? 'border-slate-500 text-slate-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  ? 'bg-slate-100 text-slate-800'
+                  : 'text-gray-600 hover:bg-slate-50'
               }`}
             >
-              <div className="flex items-center space-x-2">
-                <Package className="w-4 h-4" />
-                <span>Ana Gruplar ({mainGroups.length})</span>
-              </div>
+              <Package className="w-4 h-4" />
+              Ana Gruplar ({mainGroups.length})
             </button>
             <button
               onClick={() => setActiveTab('sub')}
-              className={`py-4 px-1 border-b-2 font-medium text-sm ${
+              className={`flex items-center gap-2 py-2 px-3 rounded-md text-sm font-medium transition-colors ${
                 activeTab === 'sub'
-                  ? 'border-slate-500 text-slate-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  ? 'bg-slate-100 text-slate-800'
+                  : 'text-gray-600 hover:bg-slate-50'
               }`}
             >
-              <div className="flex items-center space-x-2">
-                <ChevronDown className="w-4 h-4" />
-                <span>Alt Ana Gruplar ({subMainGroups.length})</span>
-              </div>
+              <FileText className="w-4 h-4" />
+              Alt Gruplar ({subMainGroups.length})
             </button>
           </div>
         </div>
-      </div>
 
-      {/* Content */}
-      <div className="p-4">
-        <div className="max-w-7xl mx-auto">
-          {/* Header */}
-          <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
-            <div className="flex justify-between items-center">
-              <div>
-                <h1 className="text-lg font-semibold text-gray-900">
-                  {activeTab === 'main' ? 'Ana Grupları' : 'Alt Ana Grupları'}
-                </h1>
-                <p className="text-sm text-gray-600 mt-0.5">
-                  {activeTab === 'main' 
-                    ? 'Stok kategorilerini organize edin' 
-                    : 'Ana gruplara bağlı alt kategorileri yönetin'}
-                </p>
-              </div>
-              <div className="flex space-x-2">
-                <div className="flex border border-gray-300 rounded-md">
-                  <button
-                    onClick={() => setViewMode('cards')}
-                    className={`px-3 py-1.5 text-xs font-medium ${
-                      viewMode === 'cards' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    Kart Görünümü
-                  </button>
-                  <button
-                    onClick={() => setViewMode('table')}
-                    className={`px-3 py-1.5 text-xs font-medium ${
-                      viewMode === 'table' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    Tablo Görünümü
-                  </button>
-                </div>
+        {/* Header */}
+        <div className="bg-white rounded border p-4 mb-4">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+              <h1 className="text-lg font-semibold text-gray-900">
+                {activeTab === 'main' ? 'Ana Grupları' : 'Alt Ana Grupları'}
+              </h1>
+              <p className="text-sm text-gray-600 mt-0.5">
+                {activeTab === 'main' 
+                  ? 'Stok kategorilerini organize edin' 
+                  : 'Ana gruplara bağlı alt kategorileri yönetin'}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="flex border rounded">
                 <button
-                  onClick={exportData}
-                  disabled={isLoading}
-                  className="inline-flex items-center px-3 py-1.5 border border-gray-300 rounded-md shadow-sm text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+                  onClick={() => setViewMode('cards')}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-l-md ${
+                    viewMode === 'cards' ? 'bg-slate-600 text-white' : 'text-gray-700 bg-white hover:bg-gray-50'
+                  }`}
                 >
-                  <Download className="w-3 h-3 mr-1" />
-                  CSV İndir
+                  Kart
                 </button>
                 <button
-                  onClick={() => {
-                    if (activeTab === 'main') {
-                      setEditingMainGroup(null);
-                      setFormErrors({});
-                      setIsMainModalOpen(true);
-                    } else {
-                      setEditingSubMainGroup(null);
-                      setFormErrors({});
-                      setIsSubModalOpen(true);
-                    }
-                  }}
-                  disabled={isLoading}
-                  className="inline-flex items-center px-3 py-1.5 border border-transparent rounded-md shadow-sm text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
+                  onClick={() => setViewMode('table')}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-r-md ${
+                    viewMode === 'table' ? 'bg-slate-600 text-white' : 'text-gray-700 bg-white hover:bg-gray-50'
+                  }`}
                 >
-                  <Plus className="w-3 h-3 mr-1" />
-                  Yeni {activeTab === 'main' ? 'Ana Grup' : 'Alt Ana Grup'} Ekle
+                  Tablo
                 </button>
               </div>
-            </div>
-          </div>
-
-          {/* Statistics Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-            <div className="bg-white p-4 rounded-lg shadow-sm">
-              <div className="flex items-center">
-                <div className="p-1.5 bg-slate-100 rounded-lg">
-                  {activeTab === 'main' ? <Package className="w-4 h-4 text-slate-600" /> : <ChevronDown className="w-4 h-4 text-slate-600" />}
-                </div>
-                <div className="ml-3">
-                  <p className="text-xs text-gray-600">
-                    Toplam {activeTab === 'main' ? 'Ana Grup' : 'Alt Ana Grup'}
-                  </p>
-                  <p className="text-lg font-semibold text-gray-900">
-                    {activeTab === 'main' ? mainGroups.length : subMainGroups.length}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="bg-white p-4 rounded-lg shadow-sm">
-              <div className="flex items-center">
-                <div className="p-1.5 bg-emerald-100 rounded-lg">
-                  <CheckCircle className="w-4 h-4 text-emerald-600" />
-                </div>
-                <div className="ml-3">
-                  <p className="text-xs text-gray-600">Aktif</p>
-                  <p className="text-lg font-semibold text-emerald-700">
-                    {activeTab === 'main' 
-                      ? mainGroups.filter(g => g.isActive).length
-                      : subMainGroups.filter(g => g.isActive).length}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="bg-white p-4 rounded-lg shadow-sm">
-              <div className="flex items-center">
-                <div className="p-1.5 bg-red-100 rounded-lg">
-                  <AlertCircle className="w-4 h-4 text-red-600" />
-                </div>
-                <div className="ml-3">
-                  <p className="text-xs text-gray-600">Pasif</p>
-                  <p className="text-lg font-semibold text-red-700">
-                    {activeTab === 'main' 
-                      ? mainGroups.filter(g => !g.isActive).length
-                      : subMainGroups.filter(g => !g.isActive).length}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="bg-white p-4 rounded-lg shadow-sm">
-              <div className="flex items-center">
-                <div className="p-1.5 bg-slate-100 rounded-lg">
-                  <Filter className="w-4 h-4 text-slate-600" />
-                </div>
-                <div className="ml-3">
-                  <p className="text-xs text-gray-600">Filtrelenmiş</p>
-                  <p className="text-lg font-semibold text-gray-900">
-                    {activeTab === 'main' ? filteredMainGroups.length : filteredSubMainGroups.length}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Filters */}
-          <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
-            <div className={`grid grid-cols-1 ${activeTab === 'sub' ? 'md:grid-cols-5' : 'md:grid-cols-4'} gap-3`}>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-3 h-3" />
-                <input
-                  type="text"
-                  placeholder={`${activeTab === 'main' ? 'Ana grup' : 'Alt ana grup'} adı, kodu ile ara...`}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-8 w-full border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
-                />
-              </div>
-              {activeTab === 'sub' && (
-                <select
-                  value={selectedMainGroup}
-                  onChange={(e) => setSelectedMainGroup(e.target.value)}
-                  className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
-                >
-                  <option value="">Tüm Ana Gruplar</option>
-                  {mainGroups.map(mainGroup => (
-                    <option key={mainGroup.mainGroupId} value={mainGroup.mainGroupId}>
-                      {mainGroup.mainGroupName}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <select
-                value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value)}
-                className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
+              <button
+                onClick={exportData}
+                disabled={isLoading}
+                className="inline-flex items-center px-3 py-1.5 border rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
               >
-                <option value="">Tüm Durumlar</option>
-                <option value="ACTIVE">Aktif</option>
-                <option value="INACTIVE">Pasif</option>
+                <Download className="w-3 h-3 mr-1" />
+                CSV
+              </button>
+              <button
+                onClick={() => {
+                  if (activeTab === 'main') {
+                    setEditingMainGroup(null);
+                    setFormErrors({});
+                    setIsMainModalOpen(true);
+                  } else {
+                    setEditingSubMainGroup(null);
+                    setFormErrors({});
+                    setIsSubModalOpen(true);
+                  }
+                }}
+                disabled={isLoading}
+                className="inline-flex items-center px-3 py-1.5 border-transparent rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
+              >
+                <Plus className="w-3 h-3 mr-1" />
+                Yeni {activeTab === 'main' ? 'Ana Grup' : 'Alt Ana Grup'} Ekle
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Statistics Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+          <div className="bg-white rounded border p-3 flex flex-col items-start">
+            <p className="text-xs text-gray-500">Toplam {activeTab === 'main' ? 'Ana Grup' : 'Alt Ana Grup'}</p>
+            <p className="text-xl font-semibold text-gray-900">
+              {activeTab === 'main' ? mainGroups.length : subMainGroups.length}
+            </p>
+          </div>
+          <div className="bg-white rounded border p-3 flex flex-col items-start">
+            <p className="text-xs text-gray-500">Aktif</p>
+            <p className="text-xl font-semibold text-gray-900">
+              {activeTab === 'main' 
+                ? mainGroups.filter(g => g.isActive).length
+                : subMainGroups.filter(g => g.isActive).length}
+            </p>
+          </div>
+          <div className="bg-white rounded border p-3 flex flex-col items-start">
+            <p className="text-xs text-gray-500">Pasif</p>
+            <p className="text-xl font-semibold text-gray-900">
+              {activeTab === 'main' 
+                ? mainGroups.filter(g => !g.isActive).length
+                : subMainGroups.filter(g => !g.isActive).length}
+            </p>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div className="bg-white rounded border p-4 mb-4">
+          <div className={`grid grid-cols-1 ${activeTab === 'sub' ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-3 items-center`}>
+            <div className="relative">
+              <FileText className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <input
+                type="text"
+                placeholder={`${activeTab === 'main' ? 'Ana grup' : 'Alt ana grup'} adı, kodu ile ara...`}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
+              />
+            </div>
+            {activeTab === 'sub' && (
+              <select
+                value={selectedMainGroup}
+                onChange={(e) => setSelectedMainGroup(e.target.value)}
+                className="px-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
+              >
+                <option value="">Tüm Ana Gruplar</option>
+                {mainGroups.map(mainGroup => (
+                  <option key={mainGroup.mainGroupId} value={mainGroup.mainGroupId}>
+                    {mainGroup.mainGroupName}
+                  </option>
+                ))}
               </select>
-              <div className="text-xs text-gray-600 flex items-center">
-                <RefreshCw className="w-3 h-3 mr-1" />
-                {activeTab === 'main' ? filteredMainGroups.length : filteredSubMainGroups.length} kayıt listeleniyor
+            )}
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="px-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
+            >
+              <option value="">Tüm Durumlar</option>
+              <option value="ACTIVE">Aktif</option>
+              <option value="INACTIVE">Pasif</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Content */}
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center h-64 bg-white rounded border">
+            <div className="animate-spin rounded-full h-12 w-12 border-4 border-gray-200 border-t-slate-600 mb-4"></div>
+            <p className="text-sm text-gray-600">Yükleniyor...</p>
+          </div>
+        ) : currentItems.length === 0 ? (
+          <div className="bg-white rounded border p-12 text-center">
+            <FileText className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">
+              {activeTab === 'main' ? 'Hiç Ana Grup Bulunamadı' : 'Hiç Alt Ana Grup Bulunamadı'}
+            </h3>
+            <p className="text-sm text-gray-600 mb-6">
+              {activeTab === 'main' 
+                ? 'Yeni bir ana grup oluşturarak başlayın.' 
+                : 'Yeni bir alt ana grup oluşturarak başlayın veya ana grup filtrelerini kontrol edin.'}
+            </p>
+            <button
+              onClick={() => {
+                if (activeTab === 'main') {
+                  setEditingMainGroup(null);
+                  setFormErrors({});
+                  setIsMainModalOpen(true);
+                } else {
+                  setEditingSubMainGroup(null);
+                  setFormErrors({});
+                  setIsSubModalOpen(true);
+                }
+              }}
+              className="inline-flex items-center px-3 py-1.5 border-transparent rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 transition-colors"
+            >
+              <Plus className="w-3 h-3 mr-1" />
+              İlk {activeTab === 'main' ? 'Ana Grubu' : 'Alt Ana Grubu'} Oluştur
+            </button>
+          </div>
+        ) : viewMode === 'cards' ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mb-4">
+            {currentItems.map((item) => {
+              if (activeTab === 'main') {
+                const mainGroup = item as StockMainGroupResponseDto;
+                return (
+                  <div key={mainGroup.mainGroupId} className="bg-white rounded border hover:shadow-sm transition-shadow p-3">
+                    <div className="flex justify-between items-start mb-2">
+                      <span className="px-2 py-0.5 rounded text-xs font-medium border bg-slate-100 text-slate-700 border-slate-200">
+                        Ana Grup
+                      </span>
+                      <div className="flex space-x-1">
+                        <button
+                          onClick={() => handleMainEdit(mainGroup)}
+                          disabled={isLoading}
+                          className="text-slate-600 hover:text-slate-800 disabled:opacity-50 p-1"
+                        >
+                          <Edit className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() => handleMainDelete(mainGroup.mainGroupId)}
+                          disabled={isLoading}
+                          className="text-red-600 hover:text-red-800 disabled:opacity-50 p-1"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-1.5 mb-2">
+                      <div className="text-xs text-gray-500">
+                        <span className="font-medium text-gray-700">Kod:</span> {mainGroup.mainGroupCode}
+                      </div>
+                      <h3 className="font-medium text-gray-900 text-sm">{mainGroup.mainGroupName}</h3>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t pt-2">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(mainGroup.isActive)}`}>
+                        {mainGroup.isActive ? 'Aktif' : 'Pasif'}
+                      </span>
+                      <span className="text-xs text-gray-500">
+                        {mainGroup.creationDate ? new Date(mainGroup.creationDate).toLocaleDateString('tr-TR') : ''}
+                      </span>
+                    </div>
+                  </div>
+                );
+              } else {
+                const subGroup = item as StockSubMainGroupResponseDto;
+                return (
+                  <div key={subGroup.subMainGroupId} className="bg-white rounded border hover:shadow-sm transition-shadow p-3">
+                    <div className="flex justify-between items-start mb-2">
+                      <span className="px-2 py-0.5 rounded text-xs font-medium border bg-slate-100 text-slate-700 border-slate-200">
+                        Alt Ana Grup
+                      </span>
+                      <div className="flex space-x-1">
+                        <button
+                          onClick={() => handleSubEdit(subGroup)}
+                          disabled={isLoading}
+                          className="text-slate-600 hover:text-slate-800 disabled:opacity-50 p-1"
+                        >
+                          <Edit className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() => handleSubDelete(subGroup.subMainGroupId)}
+                          disabled={isLoading}
+                          className="text-red-600 hover:text-red-800 disabled:opacity-50 p-1"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-1.5 mb-2">
+                      <div className="text-xs text-gray-500">
+                        <span className="font-medium text-gray-700">Kod:</span> {subGroup.subMainGroupCode}
+                      </div>
+                      <h3 className="font-medium text-gray-900 text-sm">{subGroup.subMainGroupName}</h3>
+                      <div className="text-xs text-gray-500">
+                        <span className="font-medium text-gray-700">Ana Grup:</span> {getMainGroupName(subGroup.stockMainGroupId)}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t pt-2">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(subGroup.isActive)}`}>
+                        {subGroup.isActive ? 'Aktif' : 'Pasif'}
+                      </span>
+                      <span className="text-xs text-gray-500">
+                        {subGroup.creationDate ? new Date(subGroup.creationDate).toLocaleDateString('tr-TR') : ''}
+                      </span>
+                    </div>
+                  </div>
+                );
+              }
+            })}
+          </div>
+        ) : (
+          <div className="bg-white rounded border overflow-hidden mb-4">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      {activeTab === 'main' ? 'Ana Grup Adı' : 'Alt Ana Grup Adı'}
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Kod
+                    </th>
+                    {activeTab === 'sub' && (
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Ana Grup
+                      </th>
+                    )}
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Durum
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Şirket
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Oluşturma Tarihi
+                    </th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      İşlemler
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {currentItems.map((item) => {
+                    if (activeTab === 'main') {
+                      const mainGroup = item as StockMainGroupResponseDto;
+                      return (
+                        <tr key={mainGroup.mainGroupId} className="hover:bg-gray-50">
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-gray-900">
+                              {mainGroup.mainGroupName}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-gray-900 font-mono">
+                              {mainGroup.mainGroupCode}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(mainGroup.isActive)}`}>
+                              {mainGroup.isActive ? 'Aktif' : 'Pasif'}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-gray-900">
+                              {mainGroup.companyName || mainGroup.companyId || '-'}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-gray-900">
+                              {mainGroup.creationDate ? new Date(mainGroup.creationDate).toLocaleDateString('tr-TR') : '-'}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <div className="flex justify-end space-x-2">
+                              <button
+                                onClick={() => handleMainEdit(mainGroup)}
+                                disabled={isLoading}
+                                className="text-slate-600 hover:text-slate-800 disabled:opacity-50 p-1"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleMainDelete(mainGroup.mainGroupId)}
+                                disabled={isLoading}
+                                className="text-red-600 hover:text-red-800 disabled:opacity-50 p-1"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    } else {
+                      const subGroup = item as StockSubMainGroupResponseDto;
+                      return (
+                        <tr key={subGroup.subMainGroupId} className="hover:bg-gray-50">
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-gray-900">
+                              {subGroup.subMainGroupName}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-gray-900 font-mono">
+                              {subGroup.subMainGroupCode}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-gray-900">
+                              {getMainGroupName(subGroup.stockMainGroupId)}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(subGroup.isActive)}`}>
+                              {subGroup.isActive ? 'Aktif' : 'Pasif'}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-gray-900">
+                              {subGroup.companyName || subGroup.companyId || '-'}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-medium text-gray-900">
+                              {subGroup.creationDate ? new Date(subGroup.creationDate).toLocaleDateString('tr-TR') : '-'}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <div className="flex justify-end space-x-2">
+                              <button
+                                onClick={() => handleSubEdit(subGroup)}
+                                disabled={isLoading}
+                                className="text-slate-600 hover:text-slate-800 disabled:opacity-50 p-1"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleSubDelete(subGroup.subMainGroupId)}
+                                disabled={isLoading}
+                                className="text-red-600 hover:text-red-800 disabled:opacity-50 p-1"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    }
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="bg-white rounded border px-4 py-3">
+            <div className="flex items-center justify-between">
+              <div className="text-sm text-gray-600">
+                <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> - 
+                <span className="font-medium">{Math.min(currentPage * itemsPerPage, activeTab === 'main' ? filteredMainGroups.length : filteredSubMainGroups.length)}</span> arası, 
+                toplam <span className="font-medium">{activeTab === 'main' ? filteredMainGroups.length : filteredSubMainGroups.length}</span> kayıt gösteriliyor
+              </div>
+              <div className="flex space-x-1">
+                <button
+                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Önceki
+                </button>
+                <span className="px-2 py-1 text-sm text-gray-700">
+                  {currentPage} / {totalPages}
+                </span>
+                <button
+                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Sonraki
+                </button>
               </div>
             </div>
           </div>
+        )}
 
-          {/* Content */}
-          {viewMode === 'cards' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-4">
-              {currentItems.map((item) => {
-                if (activeTab === 'main') {
-                  const mainGroup = item as StockMainGroupResponseDto;
-                  return (
-                    <div key={mainGroup.mainGroupId} className="bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow p-4 relative">
-                      <div className="flex justify-between items-start mb-3">
-                        <div>
-                          <h3 className="font-medium text-gray-900 text-sm mb-0.5">{mainGroup.mainGroupName}</h3>
-                          <p className="text-xs text-gray-600 font-mono">{mainGroup.mainGroupCode}</p>
-                        </div>
-                        <div className="flex space-x-1">
-                          <button
-                            onClick={() => handleMainEdit(mainGroup)}
-                            disabled={isLoading}
-                            className="text-gray-500 hover:text-gray-700 disabled:opacity-50"
-                          >
-                            <Edit className="w-3 h-3" />
-                          </button>
-                          <button
-                            onClick={() => handleMainDelete(mainGroup.mainGroupId)}
-                            disabled={isLoading}
-                            className="text-gray-500 hover:text-gray-700 disabled:opacity-50"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      </div>
+        {/* Main Group Modal */}
+        <StockMainGroupModal
+          open={isMainModalOpen}
+          onClose={() => {
+            setIsMainModalOpen(false);
+            setEditingMainGroup(null);
+            setFormErrors({});
+          }}
+          onSubmit={handleMainModalSubmit}
+          initialData={editingMainGroup}
+          loading={isLoading}
+          errors={formErrors}
+        />
 
-                      <div className="space-y-2 mb-3">
-                        <div className="flex items-center text-xs text-gray-600">
-                          <Code className="w-3 h-3 mr-1" />
-                          <span>Kod: {mainGroup.mainGroupCode}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs text-gray-600">Durum:</span>
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(mainGroup.isActive)}`}>
-                            {mainGroup.isActive ? 'Aktif' : 'Pasif'}
-                          </span>
-                        </div>
-                        <div className="flex items-center text-xs text-gray-600">
-                          <Users className="w-3 h-3 mr-1" />
-                          <span>Şirket: {mainGroup.companyName || mainGroup.companyId || ''}</span>
-                        </div>
-                      </div>
-
-                      <div className="border-t pt-3 text-xs text-gray-500">
-                        <div className="flex items-center">
-                          <Calendar className="w-3 h-3 mr-1" />
-                          <span>
-                            {mainGroup.creationDate ? new Date(mainGroup.creationDate).toLocaleDateString('tr-TR') : ''} 
-                            - {mainGroup.createdUserId || ''}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                } else {
-                  const subGroup = item as StockSubMainGroupResponseDto;
-                  return (
-                    <div key={subGroup.subMainGroupId} className="bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow p-4 relative">
-                      <div className="flex justify-between items-start mb-3">
-                        <div>
-                          <h3 className="font-medium text-gray-900 text-sm mb-0.5">{subGroup.subMainGroupName}</h3>
-                          <p className="text-xs text-gray-600 font-mono">{subGroup.subMainGroupCode}</p>
-                        </div>
-                        <div className="flex space-x-1">
-                          <button
-                            onClick={() => handleSubEdit(subGroup)}
-                            disabled={isLoading}
-                            className="text-gray-500 hover:text-gray-700 disabled:opacity-50"
-                          >
-                            <Edit className="w-3 h-3" />
-                          </button>
-                          <button
-                            onClick={() => handleSubDelete(subGroup.subMainGroupId)}
-                            disabled={isLoading}
-                            className="text-gray-500 hover:text-gray-700 disabled:opacity-50"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="space-y-2 mb-3">
-                        <div className="flex items-center text-xs text-gray-600">
-                          <Code className="w-3 h-3 mr-1" />
-                          <span>Kod: {subGroup.subMainGroupCode}</span>
-                        </div>
-                        <div className="flex items-center text-xs text-gray-600">
-                          <ChevronDown className="w-3 h-3 mr-1" />
-                          <span>Ana Grup: {getMainGroupName(subGroup.stockMainGroupId)}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs text-gray-600">Durum:</span>
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(subGroup.isActive)}`}>
-                            {subGroup.isActive ? 'Aktif' : 'Pasif'}
-                          </span>
-                        </div>
-                        <div className="flex items-center text-xs text-gray-600">
-                          <Users className="w-3 h-3 mr-1" />
-                          <span>Şirket: {subGroup.companyName || subGroup.companyId || ''}</span>
-                        </div>
-                      </div>
-
-                      <div className="border-t pt-3 text-xs text-gray-500">
-                        <div className="flex items-center">
-                          <Calendar className="w-3 h-3 mr-1" />
-                          <span>
-                            {subGroup.creationDate ? new Date(subGroup.creationDate).toLocaleDateString('tr-TR') : ''} 
-                            - {subGroup.createdUserId || ''}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                }
-              })}
-            </div>
-          ) : (
-            <div className="bg-white rounded-lg shadow-sm overflow-hidden mb-4">
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        {activeTab === 'main' ? 'Ana Grup' : 'Alt Ana Grup'}
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Kod
-                      </th>
-                      {activeTab === 'sub' && (
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Ana Grup
-                        </th>
-                      )}
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Durum
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Şirket
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Oluşturma Tarihi
-                      </th>
-                      <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        İşlemler
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {currentItems.map((item) => {
-                      if (activeTab === 'main') {
-                        const mainGroup = item as StockMainGroupResponseDto;
-                        return (
-                          <tr key={mainGroup.mainGroupId} className="hover:bg-gray-50">
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="flex items-center">
-                                <div className="p-1.5 bg-slate-100 rounded-lg mr-3">
-                                  <Package className="w-4 h-4 text-slate-600" />
-                                </div>
-                                <div>
-                                  <div className="text-sm font-medium text-gray-900">
-                                    {mainGroup.mainGroupName}
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="text-sm text-gray-900 font-mono">
-                                {mainGroup.mainGroupCode}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(mainGroup.isActive)}`}>
-                                {mainGroup.isActive ? 'Aktif' : 'Pasif'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="text-sm text-gray-900">
-                                {mainGroup.companyName || mainGroup.companyId || ''}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="text-sm text-gray-900">
-                                {mainGroup.creationDate ? new Date(mainGroup.creationDate).toLocaleDateString('tr-TR') : ''}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
-                              <div className="flex justify-end space-x-2">
-                                <button
-                                  onClick={() => handleMainEdit(mainGroup)}
-                                  disabled={isLoading}
-                                  className="text-gray-500 hover:text-gray-700 disabled:opacity-50"
-                                >
-                                  <Edit className="w-4 h-4" />
-                                </button>
-                                <button
-                                  onClick={() => handleMainDelete(mainGroup.mainGroupId)}
-                                  disabled={isLoading}
-                                  className="text-gray-500 hover:text-gray-700 disabled:opacity-50"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      } else {
-                        const subGroup = item as StockSubMainGroupResponseDto;
-                        return (
-                          <tr key={subGroup.subMainGroupId} className="hover:bg-gray-50">
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="flex items-center">
-                                <div className="p-1.5 bg-slate-100 rounded-lg mr-3">
-                                  <ChevronDown className="w-4 h-4 text-slate-600" />
-                                </div>
-                                <div>
-                                  <div className="text-sm font-medium text-gray-900">
-                                    {subGroup.subMainGroupName}
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="text-sm text-gray-900 font-mono">
-                                {subGroup.subMainGroupCode}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="text-sm text-gray-900">
-                                {getMainGroupName(subGroup.stockMainGroupId)}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(subGroup.isActive)}`}>
-                                {subGroup.isActive ? 'Aktif' : 'Pasif'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="text-sm text-gray-900">
-                                {subGroup.companyName || subGroup.companyId || ''}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="text-sm text-gray-900">
-                                {subGroup.creationDate ? new Date(subGroup.creationDate).toLocaleDateString('tr-TR') : ''}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
-                              <div className="flex justify-end space-x-2">
-                                <button
-                                  onClick={() => handleSubEdit(subGroup)}
-                                  disabled={isLoading}
-                                  className="text-gray-500 hover:text-gray-700 disabled:opacity-50"
-                                >
-                                  <Edit className="w-4 h-4" />
-                                </button>
-                                <button
-                                  onClick={() => handleSubDelete(subGroup.subMainGroupId)}
-                                  disabled={isLoading}
-                                  className="text-gray-500 hover:text-gray-700 disabled:opacity-50"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      }
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="bg-white rounded-lg shadow-sm px-4 py-3 mb-4">
-              <div className="flex items-center justify-between">
-                <div className="text-xs text-gray-700">
-                  <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> - 
-                  <span className="font-medium">{Math.min(currentPage * itemsPerPage, activeTab === 'main' ? filteredMainGroups.length : filteredSubMainGroups.length)}</span> arası, 
-                  toplam <span className="font-medium">{activeTab === 'main' ? filteredMainGroups.length : filteredSubMainGroups.length}</span> kayıt gösteriliyor
-                </div>
-                <div className="flex space-x-2">
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1}
-                    className="px-2 py-1 border border-gray-300 rounded-md text-xs disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-                  >
-                    Önceki
-                  </button>
-                  <span className="px-2 py-1 text-xs text-gray-700">
-                    Sayfa {currentPage} / {totalPages}
-                  </span>
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                    className="px-2 py-1 border border-gray-300 rounded-md text-xs disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-                  >
-                    Sonraki
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
+        {/* Sub Main Group Modal */}
+        <StockSubMainGroupModal
+          open={isSubModalOpen}
+          onClose={() => {
+            setIsSubModalOpen(false);
+            setEditingSubMainGroup(null);
+            setFormErrors({});
+          }}
+          onSubmit={handleSubModalSubmit}
+          initialData={editingSubMainGroup}
+          mainGroups={mainGroups}
+          loading={isLoading}
+          errors={formErrors}
+          companyId={user?.companyId || ''}
+          branchId={user?.branchId || ''}
+        />
       </div>
-
-      {/* Main Group Modal */}
-      <StockMainGroupModal
-        open={isMainModalOpen}
-        onClose={() => {
-          setIsMainModalOpen(false);
-          setEditingMainGroup(null);
-          setFormErrors({});
-        }}
-        onSubmit={handleMainModalSubmit}
-        initialData={editingMainGroup}
-        loading={isLoading}
-        errors={formErrors}
-      />
-
-      {/* Sub Main Group Modal */}
-      <StockSubMainGroupModal
-        open={isSubModalOpen}
-        onClose={() => {
-          setIsSubModalOpen(false);
-          setEditingSubMainGroup(null);
-          setFormErrors({});
-        }}
-        onSubmit={handleSubModalSubmit}
-        initialData={editingSubMainGroup}
-        mainGroups={mainGroups}
-        loading={isLoading}
-        errors={formErrors}
-      />
     </div>
   );
 };

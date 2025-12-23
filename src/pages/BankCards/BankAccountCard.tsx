@@ -6,7 +6,7 @@ import BankAccountCardModal from '../../modals/bankAccount/BankAccountCardModal'
 import { BankAccountResponseDto, BankAccountRequestDto } from '../../types/bankAccount';
 import { BankAccountService } from '../../services/bankAccountService';
 import { BankService } from '../../services/bankService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -296,14 +296,15 @@ const BankAccountCardPage: React.FC = () => {
                 className="inline-flex items-center px-3 py-1.5 border-transparent rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
               >
                 <Plus className="w-3 h-3 mr-1" />
-                Yeni Banka Hesap
+                Yeni Banka Hesap Ekle
               </button>
             </div>
           </div>
         </div>
 
         {/* Statistics Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-6 gap-3 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+          {/* Toplam Banka Hesabı */}
           <div className="bg-white rounded border p-3">
             <div className="flex items-center">
               <div className="p-1.5 bg-slate-100 rounded mr-3">
@@ -315,6 +316,8 @@ const BankAccountCardPage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Aktif Banka Hesabı */}
           <div className="bg-white rounded border p-3">
             <div className="flex items-center">
               <div className="p-1.5 bg-emerald-100 rounded mr-3">
@@ -328,6 +331,8 @@ const BankAccountCardPage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Pasif Banka Hesabı */}
           <div className="bg-white rounded border p-3">
             <div className="flex items-center">
               <div className="p-1.5 bg-red-100 rounded mr-3">
@@ -341,50 +346,12 @@ const BankAccountCardPage: React.FC = () => {
               </div>
             </div>
           </div>
-          <div className="bg-white rounded border p-3">
-            <div className="flex items-center">
-              <div className="p-1.5 bg-blue-100 rounded mr-3">
-                <Building2 className="w-4 h-4 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-600">Şirket</p>
-                <p className="text-lg font-semibold text-gray-900">
-                  {new Set(bankAccounts.map(a => a.companyId)).size}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-white rounded border p-3">
-            <div className="flex items-center">
-              <div className="p-1.5 bg-purple-100 rounded mr-3">
-                <Users className="w-4 h-4 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-600">Şube</p>
-                <p className="text-lg font-semibold text-gray-900">
-                  {new Set(bankAccounts.map(a => a.branchId)).size}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-white rounded border p-3">
-            <div className="flex items-center">
-              <div className="p-1.5 bg-slate-100 rounded mr-3">
-                <Banknote className="w-4 h-4 text-slate-600" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-600">Banka</p>
-                <p className="text-lg font-semibold text-gray-900">
-                  {new Set(bankAccounts.map(a => a.bankId)).size}
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* Filters */}
         <div className="bg-white rounded border p-4 mb-4">
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
+            {/* Banka Hesabı Ara */}
             <div className="relative">
               <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400 w-3 h-3" />
               <input
@@ -395,50 +362,18 @@ const BankAccountCardPage: React.FC = () => {
                 className="pl-7 w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
               />
             </div>
-            <select
-              value={filters.branchId}
-              onChange={(e) => setFilters(prev => ({ ...prev, branchId: e.target.value }))}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
-            >
-              <option value="">Tüm Şubeler</option>
-              {/* TODO: Fetch branches dynamically */}
-              {Array.from(new Set(bankAccounts.map(a => a.branchId))).map(id => (
-                <option key={id} value={id}>Şube {id}</option>
-              ))}
-            </select>
-            <select
-              value={filters.companyId}
-              onChange={(e) => setFilters(prev => ({ ...prev, companyId: e.target.value }))}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
-            >
-              <option value="">Tüm Şirketler</option>
-              {/* TODO: Fetch companies dynamically */}
-              {Array.from(new Set(bankAccounts.map(a => a.companyId))).map(id => (
-                <option key={id} value={id}>Şirket {id}</option>
-              ))}
-            </select>
-            <select
-              value={filters.bankId}
-              onChange={(e) => setFilters(prev => ({ ...prev, bankId: e.target.value }))}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
-            >
-              <option value="">Tüm Bankalar</option>
-              {banks.map(bank => (
-                <option key={bank.id} value={bank.id}>{bank.name}</option>
-              ))}
-            </select>
-            <select
-              value={filters.status}
-              onChange={(e) => setFilters(prev => ({ ...prev, status: e.target.value }))}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
-            >
-              <option value="">Tüm Durumlar</option>
-              <option value="ACTIVE">Aktif</option>
-              <option value="INACTIVE">Pasif</option>
-            </select>
-            <div className="text-xs text-gray-600 flex items-center">
-              <Filter className="w-3 h-3 mr-1" />
-              {filteredAccounts.length} kayıt
+
+            {/* Durum Filtresi */}
+            <div>
+              <select
+                value={filters.status}
+                onChange={(e) => setFilters(prev => ({ ...prev, status: e.target.value }))}
+                className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
+              >
+                <option value="">Tüm Durumlar</option>
+                <option value="ACTIVE">Aktif</option>
+                <option value="INACTIVE">Pasif</option>
+              </select>
             </div>
           </div>
         </div>
@@ -466,7 +401,7 @@ const BankAccountCardPage: React.FC = () => {
               className="inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium text-white bg-slate-600 hover:bg-slate-700 transition-colors"
             >
               <Plus className="w-4 h-4 mr-2" />
-              Yeni Banka Hesap
+              Yeni Banka Hesap Ekle
             </button>
           </div>
         ) : viewMode === 'cards' ? (
@@ -476,13 +411,8 @@ const BankAccountCardPage: React.FC = () => {
               {currentItems.map((account) => (
                 <div key={account.bankAccountId} className="bg-white rounded border hover:shadow-sm transition-shadow p-3">
                   <div className="flex justify-between items-start mb-3">
-                    <div className="flex items-center">
-                      <div className="p-1 bg-slate-100 rounded border border-slate-200 mr-2">
-                        <Banknote className="w-3 h-3" />
-                      </div>
-                      <span className={`px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(account.isActive)}`}>
-                        {account.bankaccountCode}
-                      </span>
+                    <div className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
+                      Banka Hesap Kartı
                     </div>
                     <div className="flex space-x-1">
                       <button
@@ -504,12 +434,12 @@ const BankAccountCardPage: React.FC = () => {
 
                   <div className="mb-3">
                     <p className="text-xs text-gray-500 font-mono mb-1">{account.bankaccountCode}</p>
-                    <h3 className="font-medium text-gray-900 text-sm leading-tight">{account.bankaccountName}</h3>
-                    <p className="text-xs text-gray-600 mt-1 leading-relaxed">Banka: {account.bankName}</p>
-                    <p className="text-xs text-gray-600 mt-0.5 leading-relaxed">Şube: {account.bankCode}</p>
+                    <h3 className="font-medium text-gray-900 text-sm leading-tight mb-0.5">{account.bankaccountName}</h3>
+                    <p className="text-xs text-gray-600">Banka: {account.bankaccountName}</p>
                   </div>
 
                   <div className="space-y-1 mb-3">
+                    {/* Durum */}
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-gray-600">Durum:</span>
                       <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${
@@ -518,20 +448,9 @@ const BankAccountCardPage: React.FC = () => {
                         {account.isActive ? 'Aktif' : 'Pasif'}
                       </span>
                     </div>
-                    <div className="flex items-center text-xs text-gray-600">
-                      <Building2 className="w-3 h-3 mr-1" />
-                      <span>Şube: {account.branchName} ({account.branchId})</span>
-                    </div>
-                    <div className="flex items-center text-xs text-gray-600">
-                      <Hash className="w-3 h-3 mr-1" />
-                      <span>Şirket: {account.companyName} ({account.companyId})</span>
-                    </div>
-                    <div className="flex items-center text-xs text-gray-600">
-                      <User className="w-3 h-3 mr-1" />
-                      <span>Oluşturan: {account.createdUserCode}</span>
-                    </div>
                   </div>
 
+                  {/* Oluşturma Tarihi */}
                   <div className="text-xs text-gray-500 border-t pt-2">
                     <p>{formatDate(account.creationDate)}</p>
                   </div>
@@ -608,11 +527,11 @@ const BankAccountCardPage: React.FC = () => {
                           <div className="text-xs text-gray-900">
                             <div className="flex items-center mb-1">
                               <Building2 className="w-3 h-3 mr-1 text-gray-400" />
-                              Şube: {account.branchName} ({account.branchId})
+                              Şube: {account.branchName}
                             </div>
                             <div className="flex items-center">
                               <Hash className="w-3 h-3 mr-1 text-gray-400" />
-                              Şirket: {account.companyName} ({account.companyId})
+                              Şirket: {account.companyName}
                             </div>
                           </div>
                         </td>

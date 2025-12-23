@@ -5,7 +5,7 @@ import Label from "../form/Label";
 import Input from "../form/input/InputField";
 import Checkbox from "../form/input/Checkbox";
 import Button from "../ui/button/Button";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from '../../context';
 import { loginAPI } from "../../services/api";
 import { User } from "../../types/auth";
 
@@ -32,14 +32,23 @@ export default function SignInForm() {
     try {
       // API service kullanarak login
       const data = await loginAPI(username, password);
-      
-      // Başarılı giriş - Backend response formatına uygun
+
+      // Backend'in AuthLoginResponseDto formatına uygun user objesi
       const userData: User = {
         id: data.userId,
         username: data.username,
-        department: data.department
+        userName: '',          // İstersen backend'den genişletebiliriz
+        userSurname: '',
+        userCode: '',
+        userUsername: data.username,
+        isActive: true,
+        companyId: data.companyId,
+        branchId: data.branchId,
+        userDepartmentId: '',
+        role: data.role,
+        authorizedMenuCodes: data.authorizedMenuCodes || [],
       };
-      
+
       login(data.token, userData);
       navigate(from, { replace: true });
     } catch (error: unknown) {
@@ -51,7 +60,7 @@ export default function SignInForm() {
   };
 
   return (
-    <div>
+    <div className="space-y-6">
       {/* Error mesajı */}
       {error && (
         <div className="p-4 mb-6 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg dark:bg-red-900/20 dark:text-red-400 dark:border-red-800">
@@ -70,6 +79,11 @@ export default function SignInForm() {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             required
+            disabled={loading}
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
           />
         </div>
 
@@ -85,17 +99,22 @@ export default function SignInForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              disabled={loading}
+              autoComplete="current-password"
             />
-            <span
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute z-30 -translate-y-1/2 cursor-pointer right-4 top-1/2"
+            <button
+              type="button"
+              onClick={() => setShowPassword((s) => !s)}
+              className="absolute z-30 -translate-y-1/2 right-4 top-1/2 rounded-md p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+              aria-label={showPassword ? "Şifreyi gizle" : "Şifreyi göster"}
+              disabled={loading}
             >
               {showPassword ? (
                 <EyeIcon className="fill-gray-500 dark:fill-gray-400 size-5" />
               ) : (
                 <EyeCloseIcon className="fill-gray-500 dark:fill-gray-400 size-5" />
               )}
-            </span>
+            </button>
           </div>
         </div>
 
@@ -109,7 +128,7 @@ export default function SignInForm() {
           </div>
           <Link
             to="#"
-            className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
+            className="text-sm text-brand-500 hover:text-brand-600 dark:text-brand-400"
           >
             Şifremi unuttum
           </Link>
@@ -117,7 +136,7 @@ export default function SignInForm() {
 
         {/* Giriş Butonu */}
         <Button 
-          className="w-full bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white" 
+          className="w-full"
           size="sm"
           disabled={loading}
           type="submit"
@@ -142,7 +161,7 @@ export default function SignInForm() {
           Hesabınız yok mu?{" "}
           <Link
             to="/signup"
-            className="text-blue-600 hover:text-blue-700 dark:text-blue-400 font-medium"
+            className="text-brand-500 hover:text-brand-600 dark:text-brand-400 font-medium"
           >
             Kayıt olun
           </Link>

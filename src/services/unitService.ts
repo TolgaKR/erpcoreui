@@ -49,6 +49,12 @@ export const getAllUnits = (companyId?: string) => {
   const headers: Record<string, string> = {};
   if (companyId) headers['companyId'] = companyId;
 
+  console.log('📏 Birimler çekiliyor...', { 
+    url: API_URL, 
+    companyId,
+    headers 
+  });
+
   return apiRequestWithHeaders<UnitResponseDto[]>(API_URL, {}, headers);
 };
 
@@ -87,6 +93,16 @@ export const deleteUnit = (unitId: string, companyId?: string, userId?: string) 
   return apiRequestWithHeaders(`${API_URL}/${unitId}`, {
     method: 'DELETE',
   }, headers);
+};
+
+// UnitService objesi olarak da export et
+export const UnitService = {
+  createUnit,
+  getUnitById,
+  getAllUnits,
+  getAllUnitsByCompany: getAllUnits, // Alias
+  updateUnit,
+  deleteUnit,
 };
 
 

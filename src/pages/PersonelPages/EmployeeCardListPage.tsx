@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Plus, Search, Filter, Edit, Trash2, User, Building2, Hash, Download, AlertCircle, CheckCircle, Briefcase, DollarSign
+  Plus, Search, Edit, Trash2, User, Building2, Hash, Download, AlertCircle, CheckCircle, Briefcase, DollarSign
 } from 'lucide-react';
 import EmployeeModal from '../../modals/employee/EmployeeModal';
 import { EmployeeResponseDto, EmployeeRequestDto } from '../../types/employee';
 import { EmployeeTypeResponseDto } from '../../types/employeeType';
 import { EmployeeService } from '../../services/employeeService';
 import { EmployeeTypeService } from '../../services/employeeTypeService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -113,7 +113,12 @@ const EmployeeCardListPage: React.FC = () => {
       } else {
         const newEmployee = await EmployeeService.createEmployee(modalFormData);
         setEmployees(prev => [newEmployee, ...prev]);
-        showNotification('success', 'Yeni çalışan kartı eklendi');
+        // Eğer backend ilk şifreyi döndüyse, admin'e göster
+        if (newEmployee.initialPassword) {
+          showNotification('success', `Yeni çalışan kartı eklendi. Giriş şifresi: ${newEmployee.initialPassword}`);
+        } else {
+          showNotification('success', 'Yeni çalışan kartı eklendi');
+        }
       }
       
       resetForm();
@@ -156,11 +161,10 @@ const EmployeeCardListPage: React.FC = () => {
 
   const exportData = () => {
     const csv = [
-      ['Çalışan Kodu', 'Adı Soyadı', 'Çalışan Tipi', 'Vergi Dairesi No', 'Maaş', 'Durum', 'Şirket Kodu', 'Şube Kodu'],
+      ['Çalışan Kodu', 'Adı Soyadı', 'Çalışan Tipi', 'Vergi Dairesi No', 'Maaş', 'Durum'],
       ...filteredEmployees.map(e => [
         e.employeeCode, `${e.employeeName} ${e.employeeSurname}`, e.employeeTypeName || 'Bilinmiyor',
-        e.taxofficeNumber || '', e.employeeSalary?.toString() || '', e.isActive ? 'Aktif' : 'Pasif',
-        e.companyId, e.branchId
+        e.taxofficeNumber || '', e.employeeSalary?.toString() || '', e.isActive ? 'Aktif' : 'Pasif'
       ])
     ].map(row => row.join(',')).join('\n');
 
@@ -219,39 +223,43 @@ const EmployeeCardListPage: React.FC = () => {
         )}
 
         {/* Header */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
+        <div className="bg-white rounded border p-4 mb-4">
           <div className="flex justify-between items-center">
             <div>
               <h1 className="text-lg font-semibold text-gray-900">Çalışan Kartları</h1>
               <p className="text-sm text-gray-600 mt-0.5">Şirket çalışan kartlarını yönetin</p>
             </div>
             <div className="flex space-x-2">
-              <div className="flex border border-gray-300 rounded-md">
+              <div className="flex border rounded">
                 <button
                   onClick={() => setViewMode('cards')}
-                  className={`px-3 py-1.5 text-xs font-medium ${viewMode === 'cards' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'}`}
+                  className={`px-3 py-1.5 text-xs font-medium ${
+                    viewMode === 'cards' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
                 >
-                  Kart Görünümü
+                  Kart
                 </button>
                 <button
                   onClick={() => setViewMode('table')}
-                  className={`px-3 py-1.5 text-xs font-medium ${viewMode === 'table' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'}`}
+                  className={`px-3 py-1.5 text-xs font-medium ${
+                    viewMode === 'table' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
                 >
-                  Tablo Görünümü
+                  Tablo
                 </button>
               </div>
               <button
                 onClick={exportData}
                 disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border border-gray-300 rounded-md shadow-sm text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+                className="inline-flex items-center px-3 py-1.5 border rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
               >
                 <Download className="w-3 h-3 mr-1" />
-                CSV İndir
+                CSV
               </button>
               <button
                 onClick={() => setIsModalOpen(true)}
                 disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border border-transparent rounded-md shadow-sm text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
+                className="inline-flex items-center px-3 py-1.5 border-transparent rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
               >
                 <Plus className="w-3 h-3 mr-1" />
                 Yeni Çalışan Ekle
@@ -261,70 +269,69 @@ const EmployeeCardListPage: React.FC = () => {
         </div>
 
         {/* Statistics Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3 mb-4">
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Toplam Çalışan</p>
-              <p className="text-lg font-semibold text-gray-900">{employees.length}</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+          {/* Toplam Çalışan */}
+          <div className="bg-white rounded border p-3">
+            <div className="flex items-center">
+              <div className="p-1.5 bg-slate-100 rounded mr-3">
+                <User className="w-4 h-4 text-slate-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-600">Toplam Çalışan</p>
+                <p className="text-lg font-semibold text-gray-900">{employees.length}</p>
+              </div>
             </div>
           </div>
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Aktif Çalışan</p>
-              <p className="text-lg font-semibold text-green-600">
-                {employees.filter(e => e.isActive).length}
-              </p>
+
+          {/* Aktif Çalışan */}
+          <div className="bg-white rounded border p-3">
+            <div className="flex items-center">
+              <div className="p-1.5 bg-emerald-100 rounded mr-3">
+                <CheckCircle className="w-4 h-4 text-emerald-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-600">Aktif Çalışan</p>
+                <p className="text-lg font-semibold text-gray-900">
+                  {employees.filter(e => e.isActive).length}
+                </p>
+              </div>
             </div>
           </div>
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Pasif Çalışan</p>
-              <p className="text-lg font-semibold text-red-600">
-                {employees.filter(e => !e.isActive).length}
-              </p>
-            </div>
-          </div>
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100 md:col-span-2">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Farklı Çalışan Tipi</p>
-              <p className="text-lg font-semibold text-gray-900">
-                {new Set(employees.map(e => e.employeeTypeName)).size}
-              </p>
+
+          {/* Pasif Çalışan */}
+          <div className="bg-white rounded border p-3">
+            <div className="flex items-center">
+              <div className="p-1.5 bg-red-100 rounded mr-3">
+                <AlertCircle className="w-4 h-4 text-red-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-600">Pasif Çalışan</p>
+                <p className="text-lg font-semibold text-gray-900">
+                  {employees.filter(e => !e.isActive).length}
+                </p>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Search and Filters */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="md:col-span-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <input
-                  type="text"
-                  placeholder="Çalışan ara..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
-                />
-              </div>
+        <div className="bg-white rounded border p-4 mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
+            <div className="relative">
+              <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400 w-3 h-3" />
+              <input
+                type="text"
+                placeholder="Çalışan ara..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-7 w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
+              />
             </div>
-            
-            <select
-              value={selectedEmployeeTypeId}
-              onChange={(e) => setSelectedEmployeeTypeId(e.target.value)}
-              className="px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500"
-            >
-              <option value="">Tüm Çalışan Tipleri</option>
-              {employeeTypes.map(type => (
-                <option key={type.employeeTypeId} value={type.employeeTypeId}>{type.typeName}</option>
-              ))}
-            </select>
 
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500"
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
             >
               <option value="">Tüm Durumlar</option>
               <option value="ACTIVE">Aktif</option>
@@ -333,26 +340,14 @@ const EmployeeCardListPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Results Summary */}
-        <div className="bg-white rounded-lg shadow-sm p-3 mb-4">
-          <div className="flex justify-between items-center text-sm text-gray-600">
-            <span>
-              {filteredEmployees.length} çalışan bulundu
-              {searchTerm && ` (${searchTerm} için arama sonucu)`}
-            </span>
-          </div>
-        </div>
-
         {/* Content Area */}
         {isLoading ? (
-          <div className="bg-white rounded-lg shadow-sm p-8">
-            <div className="flex justify-center items-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div>
-              <span className="ml-3 text-gray-600">Yükleniyor...</span>
-            </div>
+          <div className="flex flex-col items-center justify-center h-64 bg-white rounded border">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600 mb-4"></div>
+            <span className="text-sm text-gray-600">Çalışan kartları yükleniyor...</span>
           </div>
         ) : filteredEmployees.length === 0 ? (
-          <div className="bg-white rounded-lg shadow-sm p-8 text-center">
+          <div className="bg-white rounded border p-12 text-center">
             <User className="w-12 h-12 text-gray-400 mx-auto mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">Çalışan bulunamadı</h3>
             <p className="text-gray-600 mb-4">
@@ -360,9 +355,9 @@ const EmployeeCardListPage: React.FC = () => {
             </p>
             <button
               onClick={() => setIsModalOpen(true)}
-              className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-slate-600 hover:bg-slate-700"
+              className="inline-flex items-center px-3 py-1.5 border-transparent rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700"
             >
-              <Plus className="w-4 h-4 mr-2" />
+              <Plus className="w-3 h-3 mr-1" />
               İlk Çalışanı Ekle
             </button>
           </div>
@@ -370,114 +365,69 @@ const EmployeeCardListPage: React.FC = () => {
           <>
             {/* Cards View */}
             {viewMode === 'cards' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mb-4">
                 {filteredEmployees.map((employee) => (
-                  <div key={employee.employeeId} className="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-                    {/* Card Header */}
-                    <div className="p-4 border-b border-gray-100">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-center space-x-2">
-                            <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center">
-                              <User className="w-5 h-5 text-slate-600" />
-                            </div>
-                            <div>
-                              <h3 className="text-sm font-medium text-gray-900">
-                                {employee.employeeName} {employee.employeeSurname}
-                              </h3>
-                              <p className="text-xs text-gray-500">#{employee.employeeCode}</p>
-                            </div>
-                          </div>
+                  <div
+                    key={employee.employeeId}
+                    className="bg-white rounded border hover:shadow-sm transition-shadow p-3"
+                  >
+                    <div className="flex justify-between items-start mb-3">
+                      <div className="flex items-center">
+                        <div className="p-1 bg-slate-100 rounded border border-slate-200">
+                          <User className="w-3 h-3 text-slate-600" />
                         </div>
-                        <div className="flex space-x-1">
-                          <button
-                            onClick={() => handleEdit(employee)}
-                            className="p-1.5 text-gray-400 hover:text-slate-600 hover:bg-slate-50 rounded"
-                          >
-                            <Edit className="w-3 h-3" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(employee.employeeId)}
-                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
+                        <span className="ml-2 px-2 py-0.5 rounded text-xs font-medium border border-slate-200 text-slate-700">
+                          #{employee.employeeCode}
+                        </span>
                       </div>
-                      
-                      {/* Status Badge */}
-                      <div className="mt-2">
-                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                          employee.isActive 
-                            ? 'bg-green-100 text-green-800' 
-                            : 'bg-red-100 text-red-800'
-                        }`}>
+                      <div className="flex space-x-1">
+                        <button
+                          onClick={() => handleEdit(employee)}
+                          className="text-slate-600 hover:text-slate-800 disabled:opacity-50"
+                        >
+                          <Edit className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(employee.employeeId)}
+                          className="text-red-600 hover:text-red-800 disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mb-3">
+                      <p className="text-xs text-gray-500 font-mono mb-1">
+                        #{employee.employeeCode}
+                      </p>
+                      <h3 className="font-medium text-gray-900 text-sm leading-tight">
+                        {employee.employeeName} {employee.employeeSurname}
+                      </h3>
+                    </div>
+
+                    <div className="space-y-1 mb-3">
+                      {/* Durum */}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-gray-600">Durum:</span>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${
+                            employee.isActive
+                              ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                              : 'bg-red-100 text-red-700 border-red-200'
+                          }`}
+                        >
                           {employee.isActive ? 'Aktif' : 'Pasif'}
                         </span>
                       </div>
                     </div>
 
-                    {/* Card Body */}
-                    <div className="p-4 space-y-3">
-                      <div className="flex items-center justify-between text-xs text-gray-500">
-                        <div className="flex items-center space-x-1">
-                          <Building2 className="w-3 h-3 text-gray-400" />
-                          <span>Şirket:</span>
-                        </div>
-                        <span>{employee.companyName} ({employee.companyId})</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs text-gray-500">
-                        <div className="flex items-center space-x-1">
-                          <Building2 className="w-3 h-3 text-gray-400" />
-                          <span>Şube:</span>
-                        </div>
-                        <span>{employee.branchName} ({employee.branchId})</span>
-                      </div>
-                      {employee.employeeTypeName && (
-                        <div className="flex items-center justify-between text-xs text-gray-500">
-                          <div className="flex items-center space-x-1">
-                            <Briefcase className="w-3 h-3 text-gray-400" />
-                            <span>Tipi:</span>
-                          </div>
-                          <span>{employee.employeeTypeName}</span>
-                        </div>
-                      )}
-                      {employee.taxofficeNumber && (
-                        <div className="flex items-center justify-between text-xs text-gray-500">
-                          <div className="flex items-center space-x-1">
-                            <Hash className="w-3 h-3 text-gray-400" />
-                            <span>Vergi No:</span>
-                          </div>
-                          <span>{employee.taxofficeNumber}</span>
-                        </div>
-                      )}
-                      {employee.employeeSalary !== undefined && (
-                        <div className="flex items-center justify-between text-xs text-gray-500">
-                          <div className="flex items-center space-x-1">
-                            <DollarSign className="w-3 h-3 text-gray-400" />
-                            <span>Maaş:</span>
-                          </div>
-                          <span>{employee.employeeSalary.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' })}</span>
-                        </div>
-                      )}
-                      {employee.subMenuName && (
-                        <div className="flex items-center justify-between text-xs text-gray-500">
-                          <div className="flex items-center space-x-1">
-                            <Hash className="w-3 h-3 text-gray-400" />
-                            <span>Alt Menü:</span>
-                          </div>
-                          <span>{employee.subMenuName} ({employee.subMenuId})</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Card Footer */}
-                    <div className="px-4 py-3 border-t border-gray-100 bg-gray-50 rounded-b-lg">
-                      <div className="flex justify-between items-center">
-                        <span className="text-xs text-gray-500">
-                          Oluşturulma: {new Date(employee.creationDate).toLocaleDateString('tr-TR')}
-                        </span>
-                      </div>
+                    {/* Oluşturulma Tarihi */}
+                    <div className="text-xs text-gray-500 border-t pt-2">
+                      <p>
+                        {employee.creationDate
+                          ? `Tarih: ${new Date(employee.creationDate).toLocaleDateString('tr-TR')}`
+                          : ''}
+                      </p>
                     </div>
                   </div>
                 ))}
@@ -486,7 +436,7 @@ const EmployeeCardListPage: React.FC = () => {
 
             {/* Table View */}
             {viewMode === 'table' && (
-              <div className="bg-white rounded-lg shadow-sm overflow-hidden mb-6">
+              <div className="bg-white rounded border overflow-hidden mb-4">
                 <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
@@ -539,22 +489,17 @@ const EmployeeCardListPage: React.FC = () => {
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="text-sm font-medium text-gray-900">
-                              {employee.employeeSalary !== undefined ? employee.employeeSalary.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' }) : 'N/A'}
+                              {employee.employeeSalary?.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' }) || 'N/A'}
                             </div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="text-sm text-gray-900">
                               <div className="mb-1">
-                                Şirket: {employee.companyName} ({employee.companyId})
+                                Şirket: {employee.companyName}
                               </div>
                               <div className="mb-1 text-gray-500">
-                                Şube: {employee.branchName} ({employee.branchId})
+                                Şube: {employee.branchName}
                               </div>
-                              {employee.subMenuName && (
-                                <div className="text-xs text-gray-500">
-                                  Alt Menü: {employee.subMenuName} ({employee.subMenuId})
-                                </div>
-                              )}
                             </div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
@@ -588,7 +533,7 @@ const EmployeeCardListPage: React.FC = () => {
           </>
         )}
 
-        {/* Modal */}
+        {/* EmployeeModal */}
         <EmployeeModal
           open={isModalOpen}
           onClose={resetForm}

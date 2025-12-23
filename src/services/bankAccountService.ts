@@ -2,10 +2,25 @@ import axiosInstance from '../config/axiosConfig';
 import { BankAccountRequestDto, BankAccountResponseDto } from '../types/bankAccount';
 
 export const BankAccountService = {
+  // Belirli bir şirkete ait TÜM banka hesap kartlarını getirir.
+  getAllBankAccountsByCompany: async (companyId: string): Promise<BankAccountResponseDto[]> => {
+    try {
+      const response = await axiosInstance.get(`/v1/bank-accounts/company/${companyId}`);
+      const data: unknown = response.data;
+      if (Array.isArray(data)) return data as BankAccountResponseDto[];
+      if (Array.isArray((data as { content?: unknown[] })?.content)) return (data as { content: BankAccountResponseDto[] }).content;
+      if (Array.isArray((data as { data?: unknown[] })?.data)) return (data as { data: BankAccountResponseDto[] }).data;
+      return [];
+    } catch (error) {
+      console.error('Error fetching bank accounts by company:', error);
+      return [];
+    }
+  },
+
   // Belirli bir şirket ve şubeye ait tüm banka hesap kartlarını getirir.
   getAllBankAccountsByCompanyAndBranch: async (companyId: string, branchId: string): Promise<BankAccountResponseDto[]> => {
     try {
-      const response = await axiosInstance.get(`/api/bank-accounts/company/${companyId}/branch/${branchId}`);
+      const response = await axiosInstance.get(`/v1/bank-accounts/company/${companyId}/branch/${branchId}`);
       const data: unknown = response.data;
       if (Array.isArray(data)) return data as BankAccountResponseDto[];
       if (Array.isArray((data as { content?: unknown[] })?.content)) return (data as { content: BankAccountResponseDto[] }).content;
@@ -20,7 +35,7 @@ export const BankAccountService = {
   // Belirli bir banka hesap kartını ID'sine göre getirir.
   getBankAccountById: async (bankAccountId: string): Promise<BankAccountResponseDto> => {
     try {
-      const response = await axiosInstance.get<BankAccountResponseDto>(`/api/bank-accounts/${bankAccountId}`);
+      const response = await axiosInstance.get<BankAccountResponseDto>(`/v1/bank-accounts/${bankAccountId}`);
       return response.data;
     } catch (error) {
       console.error(`Error fetching bank account with ID ${bankAccountId}:`, error);
@@ -31,7 +46,7 @@ export const BankAccountService = {
   // Yeni bir banka hesap kartı oluşturur.
   createBankAccount: async (bankAccount: BankAccountRequestDto): Promise<BankAccountResponseDto> => {
     try {
-      const response = await axiosInstance.post<BankAccountResponseDto>('/api/bank-accounts', bankAccount);
+      const response = await axiosInstance.post<BankAccountResponseDto>('/v1/bank-accounts', bankAccount);
       return response.data;
     } catch (error) {
       console.error('Error creating bank account:', error);
@@ -42,7 +57,7 @@ export const BankAccountService = {
   // Mevcut bir banka hesap kartını günceller.
   updateBankAccount: async (bankAccountId: string, bankAccount: BankAccountRequestDto): Promise<BankAccountResponseDto> => {
     try {
-      const response = await axiosInstance.put<BankAccountResponseDto>(`/api/bank-accounts/${bankAccountId}`, bankAccount);
+      const response = await axiosInstance.put<BankAccountResponseDto>(`/v1/bank-accounts/${bankAccountId}`, bankAccount);
       return response.data;
     } catch (error) {
       console.error(`Error updating bank account with ID ${bankAccountId}:`, error);
@@ -53,7 +68,7 @@ export const BankAccountService = {
   // Belirli bir banka hesap kartını siler.
   deleteBankAccount: async (bankAccountId: string): Promise<void> => {
     try {
-      await axiosInstance.delete(`/api/bank-accounts/${bankAccountId}`);
+      await axiosInstance.delete(`/v1/bank-accounts/${bankAccountId}`);
     } catch (error) {
       console.error(`Error deleting bank account with ID ${bankAccountId}:`, error);
       throw error;

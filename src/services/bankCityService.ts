@@ -6,7 +6,7 @@ export const BankCityService = {
   getAllBankCitiesByCompanyAndBranch: async (companyId: string, branchId: string): Promise<BankCityResponseDto[]> => {
     try {
       // Backend /api/cities endpoint'i tüm şehirleri getiriyor
-      const response = await axiosInstance.get<BankCityResponseDto[]>('/api/cities');
+      const response = await axiosInstance.get<BankCityResponseDto[]>('/v1/cities');
       return response.data;
     } catch (error) {
       console.error('Error fetching cities:', error);

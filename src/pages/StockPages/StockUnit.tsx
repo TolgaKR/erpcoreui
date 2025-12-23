@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { getAllUnits, createUnit, updateUnit, deleteUnit } from '../../services/unitService';
 import { UnitRequestDto, UnitResponseDto } from '../../types/unit';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;

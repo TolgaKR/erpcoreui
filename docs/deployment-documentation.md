@@ -183,6 +183,84 @@ npm run build:production
 npm run build:analyze
 ```
 
+---
+
+## 🧭 SPA Route (React Router) Problemi – Canlıda “Whitelabel / 404” (Örn: `/retail/pos?mode=pos`)
+
+Bu proje `BrowserRouter` kullandığı için (React Router “history mode”), **sayfayı direkt URL ile açınca** server’ın bu path’i **`index.html`’e yönlendirmesi gerekir**.
+
+Eğer canlıda `http://.../retail/pos?mode=pos` gibi bir route açılınca:
+- **Spring Boot Whitelabel Error Page**
+- **404 Not Found**
+alıyorsanız, sebep genelde şudur: server `/retail/pos` için statik dosya arar ve bulamayınca hata döner; React uygulaması hiç yüklenmez.
+
+### ✅ Netlify (Static Hosting)
+Bu repo `public/_redirects` dosyasını içerir:
+
+- `/* /index.html 200`
+
+Deploy’da otomatik olarak `dist/` içine kopyalanır.
+
+### ✅ Vercel (Static Hosting)
+Bu repo `vercel.json` içerir:
+
+- Tüm route’ları `index.html`’e rewrite eder.
+
+### ✅ Nginx (Traditional Server) – Önerilen Config
+
+```nginx
+server {
+  listen 80;
+  server_name your-domain.com;
+
+  root /var/www/klovo-erp/dist;
+  index index.html;
+
+  location /api/ {
+    proxy_pass http://localhost:8082;
+  }
+
+  # SPA fallback
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+}
+```
+
+### ✅ Spring Boot (Whitelabel Fix) – SPA Forward
+
+Frontend build’i Spring Boot üzerinden servis ediyorsanız (ör. `src/main/resources/static` içinde `index.html`):
+API path’leri hariç tüm route’ları `index.html`’e forward etmeniz gerekir.
+
+Örnek controller:
+
+```java
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+
+@Controller
+public class SpaForwardingController {
+
+  // API dışındaki tüm path'leri index.html'e forward et
+  @RequestMapping(value = {
+      "/",
+      "/signin", "/signup",
+      "/cards/**",
+      "/groups/**",
+      "/settings/**",
+      "/documents/**",
+      "/reports/**",
+      "/movements/**",
+      "/retail/**"
+  })
+  public String forward() {
+    return "forward:/index.html";
+  }
+}
+```
+
+> Not: Kendi backend’inizde API prefix’i `/api/**` ise onu forward etmeyin.
+
 ### **Build Optimizasyonları**
 
 #### **1. Code Splitting**
@@ -916,6 +994,52 @@ Deployment ile ilgili sorularınız için:
 **Son Güncelleme**: {{ new Date().toLocaleDateString('tr-TR') }}
 
 **Deployment Versiyonu**: v1.0.0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

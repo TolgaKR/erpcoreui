@@ -28,13 +28,14 @@ export interface ExpenseCardRequestDto {
   branchId: string;
   unitId: string;
   mainGroupId?: string;
+  mainGroupCode?: string; // backend cos_sm_cd expects code, not null
 }
 
 export interface ExpenseCardResponseDto {
-  expenseId: string;
-  expenseCode: string;
-  expenseName: string;
-  expensePrice?: number;
+  costId: string;
+  costCode: string;
+  costName: string;
+  costPrice?: number;
   taxRate: number;
   isActive: boolean;
   companyId: string;
@@ -45,8 +46,11 @@ export interface ExpenseCardResponseDto {
   unitName: string;
   mainGroupId?: string;
   mainGroupName?: string;
+  mainGroupCode?: string;
   createdUserCode: string;
   creationDate: string;
   updatedUserCode: string;
   updateDate: string;
 }
+
+

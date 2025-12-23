@@ -16,6 +16,13 @@ export const createPriceType = (request: PriceTypeRequestDto, companyId?: string
 export const getAllPriceTypes = (companyId?: string) => {
   const headers: Record<string, string> = {};
   if (companyId) headers['companyId'] = companyId;
+  
+  console.log('💰 Fiyat Tipleri çekiliyor...', { 
+    url: API_URL, 
+    companyId,
+    headers 
+  });
+  
   return apiRequestWithHeaders<PriceTypeResponseDto[]>(API_URL, {}, headers);
 };
 

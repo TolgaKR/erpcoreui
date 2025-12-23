@@ -17,6 +17,7 @@ export interface MainMenuResponseDto {
   creationDate: string;
   updatedUserId: string;
   updateDate: string;
+  subMenus?: import('./subMenu').SubMenuResponseDto[]; // Optional sub-menus array
 }
 
 

@@ -16,12 +16,14 @@ import { AccountService } from '../../services/accountService';
 import { AdressCountryService } from '../../services/adressCountryService';
 import { AdressCityService } from '../../services/adressCityService';
 import { AdressTownService } from '../../services/adressTownService';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
 }
 
 const AccountAddressesManagement: React.FC = () => {
+  const { user } = useAuth();
   const [addresses, setAddresses] = useState<AccountAddressResponseDto[]>([]);
   const [filteredAddresses, setFilteredAddresses] = useState<AccountAddressResponseDto[]>([]);
   const [accounts, setAccounts] = useState<AccountResponseDto[]>([]);
@@ -41,8 +43,8 @@ const AccountAddressesManagement: React.FC = () => {
   const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('cards');
 
-  const companyId = "YOUR_COMPANY_ID";
-  const branchId = "YOUR_BRANCH_ID";
+  const companyId = user?.companyId || '';
+  const branchId = user?.branchId || '';
 
   const showNotification = (type: 'success' | 'error', message: string) => {
     setNotification({ type, message });
@@ -50,6 +52,7 @@ const AccountAddressesManagement: React.FC = () => {
   };
 
   const fetchAccounts = useCallback(async () => {
+    if (!companyId || !branchId) return;
     try {
       const data = await AccountService.getAllAccountsByCompanyAndBranch(companyId, branchId);
       setAccounts(data);
@@ -100,8 +103,13 @@ const AccountAddressesManagement: React.FC = () => {
   const fetchAddresses = useCallback(async () => {
     setIsLoading(true);
     try {
-      // Sadece seçili bir cari hesap varsa adresleri getir
-      const data = await AccountAddressService.getAccountAddressesByAccountId(selectedAccountId);
+      // Varsayılan: şirkete + şubeye ait tüm adresleri getir.
+      // Cari seçilirse sadece o carinin adreslerini getir.
+      if (!companyId || !branchId) return;
+
+      const data = selectedAccountId
+        ? await AccountAddressService.getAccountAddressesByAccountId(selectedAccountId)
+        : await AccountAddressService.getAccountAddressesByCompanyIdAndBranchId(companyId, branchId);
       setAddresses(data);
     } catch (error) {
       console.error('Error fetching account addresses:', error);
@@ -109,7 +117,7 @@ const AccountAddressesManagement: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [selectedAccountId]);
+  }, [selectedAccountId, companyId, branchId]);
 
   useEffect(() => {
     fetchAccounts();
@@ -127,12 +135,8 @@ const AccountAddressesManagement: React.FC = () => {
   }, [fetchTowns, selectedCityId]);
 
   useEffect(() => {
-    if (selectedAccountId) {
-      fetchAddresses();
-    } else {
-      setAddresses([]); // Hesap seçilmediyse adresleri temizle
-    }
-  }, [fetchAddresses, selectedAccountId]);
+    fetchAddresses();
+  }, [fetchAddresses]);
 
   useEffect(() => {
     const filtered = addresses.filter(addr => {
@@ -280,23 +284,27 @@ const AccountAddressesManagement: React.FC = () => {
         )}
 
         {/* Header */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
+        <div className="bg-white rounded border p-4 mb-4">
           <div className="flex justify-between items-center">
             <div>
               <h1 className="text-lg font-semibold text-gray-900">Hesap Adresleri Yönetimi</h1>
               <p className="text-sm text-gray-600 mt-0.5">Cari hesap adreslerini yönetin</p>
             </div>
             <div className="flex space-x-2">
-              <div className="flex border border-gray-300 rounded-md">
+              <div className="flex border rounded">
                 <button
                   onClick={() => setViewMode('cards')}
-                  className={`px-3 py-1.5 text-xs font-medium ${viewMode === 'cards' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'}`}
+                  className={`px-3 py-1.5 text-xs font-medium ${
+                    viewMode === 'cards' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
                 >
                   Kart Görünümü
                 </button>
                 <button
                   onClick={() => setViewMode('table')}
-                  className={`px-3 py-1.5 text-xs font-medium ${viewMode === 'table' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'}`}
+                  className={`px-3 py-1.5 text-xs font-medium ${
+                    viewMode === 'table' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
                 >
                   Tablo Görünümü
                 </button>
@@ -304,7 +312,7 @@ const AccountAddressesManagement: React.FC = () => {
               <button
                 onClick={exportData}
                 disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border border-gray-300 rounded-md shadow-sm text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+                className="inline-flex items-center px-3 py-1.5 border rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
               >
                 <Download className="w-3 h-3 mr-1" />
                 CSV İndir
@@ -316,7 +324,7 @@ const AccountAddressesManagement: React.FC = () => {
                   setFormErrors({});
                 }}
                 disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border border-transparent rounded-md shadow-sm text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
+                className="inline-flex items-center px-3 py-1.5 border-transparent rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
               >
                 <Plus className="w-3 h-3 mr-1" />
                 Yeni Adres Ekle
@@ -326,24 +334,24 @@ const AccountAddressesManagement: React.FC = () => {
         </div>
 
         {/* Statistics Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-          <div className="bg-white p-4 rounded-lg shadow-sm">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
+          <div className="bg-white rounded border p-3">
             <div className="flex items-center">
-              <div className="p-1.5 bg-slate-100 rounded-lg">
+              <div className="p-1.5 bg-slate-100 rounded mr-3">
                 <MapPin className="w-4 h-4 text-slate-600" />
               </div>
-              <div className="ml-3">
+              <div>
                 <p className="text-xs text-gray-600">Toplam Adres</p>
                 <p className="text-lg font-semibold text-gray-900">{addresses.length}</p>
               </div>
             </div>
           </div>
-          <div className="bg-white p-4 rounded-lg shadow-sm">
+          <div className="bg-white rounded border p-3">
             <div className="flex items-center">
-              <div className="p-1.5 bg-emerald-100 rounded-lg">
+              <div className="p-1.5 bg-emerald-100 rounded mr-3">
                 <CheckCircle className="w-4 h-4 text-emerald-600" />
               </div>
-              <div className="ml-3">
+              <div>
                 <p className="text-xs text-gray-600">Aktif Adresler</p>
                 <p className="text-lg font-semibold text-gray-900">
                   {addresses.filter(a => a.isActive).length}
@@ -351,12 +359,12 @@ const AccountAddressesManagement: React.FC = () => {
               </div>
             </div>
           </div>
-          <div className="bg-white p-4 rounded-lg shadow-sm">
+          <div className="bg-white rounded border p-3">
             <div className="flex items-center">
-              <div className="p-1.5 bg-blue-100 rounded-lg">
+              <div className="p-1.5 bg-blue-100 rounded mr-3">
                 <Building2 className="w-4 h-4 text-blue-600" />
               </div>
-              <div className="ml-3">
+              <div>
                 <p className="text-xs text-gray-600">Farklı Şehirler</p>
                 <p className="text-lg font-semibold text-gray-900">
                   {new Set(addresses.map(a => a.adressCityId)).size}
@@ -364,12 +372,12 @@ const AccountAddressesManagement: React.FC = () => {
               </div>
             </div>
           </div>
-          <div className="bg-white p-4 rounded-lg shadow-sm">
+          <div className="bg-white rounded border p-3">
             <div className="flex items-center">
-              <div className="p-1.5 bg-purple-100 rounded-lg">
+              <div className="p-1.5 bg-purple-100 rounded mr-3">
                 <User className="w-4 h-4 text-purple-600" />
               </div>
-              <div className="ml-3">
+              <div>
                 <p className="text-xs text-gray-600">Farklı Hesaplar</p>
                 <p className="text-lg font-semibold text-gray-900">
                   {new Set(addresses.map(a => a.accountId)).size}
@@ -380,22 +388,22 @@ const AccountAddressesManagement: React.FC = () => {
         </div>
 
         {/* Filters */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
+        <div className="bg-white rounded border p-4 mb-4">
           <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-3 h-3" />
+              <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400 w-3 h-3" />
               <input
                 type="text"
                 placeholder="Adres, şehir veya cari ara..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-8 w-full border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
+                className="pl-7 w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
               />
             </div>
             <select
               value={selectedAccountId}
               onChange={(e) => setSelectedAccountId(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
             >
               <option value="">Tüm Cari Hesaplar</option>
               {accounts.map(account => (
@@ -405,39 +413,39 @@ const AccountAddressesManagement: React.FC = () => {
             <select
               value={selectedCountryId}
               onChange={(e) => setSelectedCountryId(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
             >
               <option value="">Tüm Ülkeler</option>
               {countries.map(country => (
-                <option key={country.adressCountryId} value={country.adressCountryId}>{country.countryName}</option>
+                <option key={country.countryId} value={country.countryId}>{country.countryName}</option>
               ))}
             </select>
             <select
               value={selectedCityId}
               onChange={(e) => setSelectedCityId(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
               disabled={!selectedCountryId}
             >
               <option value="">Tüm Şehirler</option>
-              {cities.filter(city => city.adressCountryId === selectedCountryId).map(city => (
-                <option key={city.adressCityId} value={city.adressCityId}>{city.cityName}</option>
+              {cities.filter(city => city.countryId === selectedCountryId).map(city => (
+                <option key={city.cityId} value={city.cityId}>{city.cityName}</option>
               ))}
             </select>
             <select
               value={selectedTownId}
               onChange={(e) => setSelectedTownId(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
               disabled={!selectedCityId}
             >
               <option value="">Tüm İlçeler</option>
-              {towns.filter(town => town.adressCityId === selectedCityId).map(town => (
-                <option key={town.adressTownId} value={town.adressTownId}>{town.townName}</option>
+              {towns.filter(town => town.cityId === selectedCityId).map(town => (
+                <option key={town.townId} value={town.townId}>{town.townName}</option>
               ))}
             </select>
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
+              className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
             >
               <option value="">Tüm Durumlar</option>
               <option value="ACTIVE">Aktif</option>
@@ -458,12 +466,12 @@ const AccountAddressesManagement: React.FC = () => {
 
         {/* Content */}
         {isLoading ? (
-          <div className="bg-white rounded-lg shadow-sm p-12 text-center">
+          <div className="bg-white rounded border p-12 text-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600 mx-auto mb-4"></div>
-            <p className="text-lg text-gray-600">Adresler yükleniyor...</p>
+            <p className="text-sm text-gray-600">Adresler yükleniyor...</p>
           </div>
         ) : filteredAddresses.length === 0 ? (
-          <div className="bg-white rounded-lg shadow-sm p-12 text-center">
+          <div className="bg-white rounded border p-12 text-center">
             <MapPin className="w-16 h-16 text-gray-400 mx-auto mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">Adres bulunamadı</h3>
             <p className="text-gray-600 mb-6">
@@ -473,7 +481,7 @@ const AccountAddressesManagement: React.FC = () => {
             </p>
             <button
               onClick={() => setIsModalOpen(true)}
-              className="inline-flex items-center px-4 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700"
+              className="inline-flex items-center px-3 py-1.5 border-transparent rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700"
             >
               <Plus className="w-4 h-4 mr-2" />
               İlk Adresi Ekle
@@ -483,12 +491,15 @@ const AccountAddressesManagement: React.FC = () => {
           <>
             {/* Cards View */}
             {viewMode === 'cards' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mb-4">
                 {filteredAddresses.map((address) => (
-                  <div key={address.accountAddressId} className="bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow p-4">
+                  <div
+                    key={address.accountAddressId}
+                    className="bg-white rounded border hover:shadow-sm transition-shadow p-3"
+                  >
                     <div className="flex justify-between items-start mb-3">
                       <div className="flex items-center">
-                        <div className="p-1.5 bg-gray-100 rounded-lg">
+                        <div className="p-1 bg-slate-100 rounded border border-slate-200">
                           <MapPin className="w-4 h-4 text-gray-600" />
                         </div>
                         <div className="flex items-center space-x-2 ml-2">
@@ -504,14 +515,14 @@ const AccountAddressesManagement: React.FC = () => {
                         <button
                           onClick={() => handleEdit(address)}
                           disabled={isLoading}
-                          className="p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                          className="p-1 text-gray-400 hover:text-slate-700 hover:bg-gray-50 rounded transition-colors"
                         >
                           <Edit className="w-3 h-3" />
                         </button>
                         <button
                           onClick={() => handleDelete(address.accountAddressId)}
                           disabled={isLoading}
-                          className="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                          className="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -561,7 +572,7 @@ const AccountAddressesManagement: React.FC = () => {
 
             {/* Table View */}
             {viewMode === 'table' && (
-              <div className="bg-white rounded-lg shadow-sm overflow-hidden mb-4">
+              <div className="bg-white rounded border overflow-hidden mb-4">
                 <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
@@ -684,6 +695,7 @@ const AccountAddressesManagement: React.FC = () => {
           towns={towns}
           onCountryChange={fetchCities}
           onCityChange={fetchTowns}
+          defaultAccountId={selectedAccountId}
         />
       </div>
     </div>

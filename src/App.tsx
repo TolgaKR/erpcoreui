@@ -54,6 +54,47 @@ import StockSubGroupPage from "./pages/StockPages/StockSubGroupPage";
 import StockCategoryList from "./pages/StockPages/StokcCategoryList";
 import StockCategoryPage from "./pages/StockPages/StockCategoryPage";
 import CostGroupManagement from "./pages/CostGroupPages/CostGroup";
+import SalesInvoicePage from "./pages/DocumentPages/SalesInvoicePage";
+import PurchaseInvoicePage from "./pages/DocumentPages/PurchaseInvoicePage";
+import ReceivedOfferPage from "./pages/DocumentPages/ReceivedOfferPage";
+import SalesOfferPage from "./pages/DocumentPages/SalesOfferPage";
+import SalesOrderPage from "./pages/DocumentPages/SalesOrderPage";
+import PurchaseOrderPage from "./pages/DocumentPages/PurchaseOrderPage";
+import SalesProformaPage from "./pages/DocumentPages/SalesProformaPage";
+import PurchaseProformaPage from "./pages/DocumentPages/PurchaseProformaPage";
+import SalesWaybillPage from "./pages/DocumentPages/SalesWaybillPage";
+import PurchaseWaybillPage from "./pages/DocumentPages/PurchaseWaybillPage";
+import AccountMovementPage from "./pages/AccountCardPages/AccountMovementPage";
+import IncomingTransferPage from "./pages/DocumentPages/IncomingTransferPage";
+import OutgoingTransferPage from "./pages/DocumentPages/OutgoingTransferPage";
+import CashCollectionPage from "./pages/DocumentPages/CashCollectionPage";
+import CashPaymentPage from "./pages/DocumentPages/CashPaymentPage";
+import DebitMemoPage from "./pages/DocumentPages/DebitMemoPage";
+import CreditMemoPage from "./pages/DocumentPages/CreditMemoPage";
+import CheckInPage from "./pages/DocumentPages/CheckInPage";
+import CheckOutPage from "./pages/DocumentPages/CheckOutPage";
+import PromissoryNoteInPage from "./pages/DocumentPages/PromissoryNoteInPage";
+import PromissoryNoteOutPage from "./pages/DocumentPages/PromissoryNoteOutPage";
+import ExpenseVoucherPage from "./pages/DocumentPages/ExpenseVoucherPage";
+import ExpenditureReceiptPage from "./pages/DocumentPages/ExpenditureReceiptPage";
+import CostReportPage from "./pages/ReportPages/CostReportPage";
+import AccountStatementReportPage from "./pages/ReportPages/AccountStatementReportPage";
+import AccountBalanceReportPage from "./pages/ReportPages/AccountBalanceReportPage";
+import ServiceReportPage from "./pages/ReportPages/ServiceReportPage";
+import StockQuantityReportPage from "./pages/ReportPages/StockQuantityReportPage";
+import SalesReportPage from "./pages/ReportPages/SalesReportPage";
+import PurchaseReportPage from "./pages/ReportPages/PurchaseReportPage";
+import CashFlowReportPage from "./pages/ReportPages/CashFlowReportPage";
+import ReceivablesReportPage from "./pages/ReportPages/ReceivablesReportPage";
+import PayablesReportPage from "./pages/ReportPages/PayablesReportPage";
+import ProfitLossReportPage from "./pages/ReportPages/ProfitLossReportPage";
+import QuickSalePOSPage from "./pages/QuickSalePages/QuickSalePOSPage";
+import PosTerminalPage from "./pages/QuickSalePages/PosTerminalPage";
+import ShiftReportPage from "./pages/QuickSalePages/ShiftReportPage";
+import QuickSaleCategoryPage from "./pages/QuickSalePages/QuickSaleCategoryPage";
+import QuickSaleProductPage from "./pages/QuickSalePages/QuickSaleProductPage";
+import QuickSaleSettingsPage from "./pages/QuickSalePages/QuickSaleSettingsPage";
+import PermissionManagementPage from "./pages/PermissionManagementPage";
 
 export default function App() {
   return (
@@ -114,6 +155,57 @@ export default function App() {
 
               {/* Cost Group Pages */}
               <Route path="/groups/expense-group" element={<CostGroupManagement />} />
+
+              {/* Movement Pages */}
+              <Route path="/movements/customer" element={<AccountMovementPage />} />
+
+              {/* Permission Management Page */}
+              <Route path="/settings/authority-management" element={<PermissionManagementPage />} />
+
+              {/* Document Pages */}
+              <Route path="/documents/sales-invoice" element={<SalesInvoicePage />} />
+              <Route path="/documents/purchase-invoice" element={<PurchaseInvoicePage />} />
+              <Route path="/documents/received-offer" element={<ReceivedOfferPage />} />
+              <Route path="/documents/sales-offer" element={<SalesOfferPage />} />
+              <Route path="/documents/sales-order" element={<SalesOrderPage />} />
+              <Route path="/documents/purchase-order" element={<PurchaseOrderPage />} />
+              <Route path="/documents/sales-proforma" element={<SalesProformaPage />} />
+              <Route path="/documents/purchase-proforma" element={<PurchaseProformaPage />} />
+              <Route path="/documents/sales-waybill" element={<SalesWaybillPage />} />
+              <Route path="/documents/purchase-waybill" element={<PurchaseWaybillPage />} />
+              <Route path="/documents/incoming-transfer" element={<IncomingTransferPage />} />
+              <Route path="/documents/outgoing-transfer" element={<OutgoingTransferPage />} />
+              <Route path="/documents/cash-collection" element={<CashCollectionPage />} />
+              <Route path="/documents/cash-payment" element={<CashPaymentPage />} />
+              <Route path="/documents/debit-slip" element={<DebitMemoPage />} />
+              <Route path="/documents/credit-slip" element={<CreditMemoPage />} />
+              <Route path="/documents/check-in" element={<CheckInPage />} />
+              <Route path="/documents/check-out" element={<CheckOutPage />} />
+              <Route path="/documents/promissory-note-in" element={<PromissoryNoteInPage />} />
+              <Route path="/documents/promissory-note-out" element={<PromissoryNoteOutPage />} />
+              <Route path="/documents/expense-receipt" element={<ExpenseVoucherPage />} />
+              <Route path="/documents/expense-slip" element={<ExpenditureReceiptPage />} />
+
+              {/* Reports */}
+              <Route path="/reports/cost" element={<CostReportPage />} />
+              <Route path="/reports/account-statement" element={<AccountStatementReportPage />} />
+              <Route path="/reports/account-balance" element={<AccountBalanceReportPage />} />
+              <Route path="/reports/service" element={<ServiceReportPage />} />
+              <Route path="/reports/stock-quantity" element={<StockQuantityReportPage />} />
+              <Route path="/reports/sales" element={<SalesReportPage />} />
+              <Route path="/reports/purchase" element={<PurchaseReportPage />} />
+              <Route path="/reports/cash-flow" element={<CashFlowReportPage />} />
+              <Route path="/reports/receivables" element={<ReceivablesReportPage />} />
+              <Route path="/reports/payables" element={<PayablesReportPage />} />
+              <Route path="/reports/profit-loss" element={<ProfitLossReportPage />} />
+
+              {/* Quick Sale / Retail Management Pages */}
+              <Route path="/retail/pos" element={<QuickSalePOSPage />} />
+              <Route path="/retail/terminals" element={<PosTerminalPage />} />
+              <Route path="/retail/shift-reports" element={<ShiftReportPage />} />
+              <Route path="/retail/categories" element={<QuickSaleCategoryPage />} />
+              <Route path="/retail/products" element={<QuickSaleProductPage />} />
+              <Route path="/retail/settings" element={<QuickSaleSettingsPage />} />
 
               {/* Forms */}
               <Route path="/form-elements" element={<FormElements />} />

@@ -3,7 +3,7 @@ import { TaxOfficeRequestDto, TaxOfficeResponseDto } from '../types/taxOffice';
 
 export const TaxOfficeService = {
   createTaxOffice: async (request: TaxOfficeRequestDto): Promise<TaxOfficeResponseDto> => {
-    const response = await axiosInstance.post<TaxOfficeResponseDto>('/api/taxoffices', request);
+    const response = await axiosInstance.post<TaxOfficeResponseDto>('/v1/taxoffices', request);
     return response.data;
   },
 
@@ -11,36 +11,36 @@ export const TaxOfficeService = {
     id: string,
     request: TaxOfficeRequestDto
   ): Promise<TaxOfficeResponseDto> => {
-    const response = await axiosInstance.put<TaxOfficeResponseDto>(`/api/taxoffices/${id}`, request);
+    const response = await axiosInstance.put<TaxOfficeResponseDto>(`/v1/taxoffices/${id}`, request);
     return response.data;
   },
 
   deleteTaxOffice: async (id: string): Promise<void> => {
-    await axiosInstance.delete(`/api/taxoffices/${id}`);
+    await axiosInstance.delete(`/v1/taxoffices/${id}`);
   },
 
   getTaxOfficeById: async (id: string): Promise<TaxOfficeResponseDto> => {
-    const response = await axiosInstance.get<TaxOfficeResponseDto>(`/api/taxoffices/${id}`);
+    const response = await axiosInstance.get<TaxOfficeResponseDto>(`/v1/taxoffices/${id}`);
     return response.data;
   },
 
   getAllTaxOfficesByCompanyId: async (companyId: string): Promise<TaxOfficeResponseDto[]> => {
-    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/api/taxoffices/company/${companyId}`);
+    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/v1/taxoffices/company/${companyId}`);
     return response.data;
   },
 
   getActiveTaxOfficesByCompanyId: async (companyId: string): Promise<TaxOfficeResponseDto[]> => {
-    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/api/taxoffices/company/${companyId}/active`);
+    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/v1/taxoffices/company/${companyId}/active`);
     return response.data;
   },
 
   getTaxOfficesByBranchId: async (branchId: string): Promise<TaxOfficeResponseDto[]> => {
-    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/api/taxoffices/branch/${branchId}`);
+    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/v1/taxoffices/branch/${branchId}`);
     return response.data;
   },
 
   getActiveTaxOfficesByBranchId: async (branchId: string): Promise<TaxOfficeResponseDto[]> => {
-    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/api/taxoffices/branch/${branchId}/active`);
+    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/v1/taxoffices/branch/${branchId}/active`);
     return response.data;
   },
 
@@ -48,7 +48,7 @@ export const TaxOfficeService = {
     companyId: string,
     branchId: string
   ): Promise<TaxOfficeResponseDto[]> => {
-    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/api/taxoffices/company/${companyId}/branch/${branchId}`);
+    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/v1/taxoffices/company/${companyId}/branch/${branchId}`);
     return response.data;
   },
 
@@ -56,7 +56,7 @@ export const TaxOfficeService = {
     companyId: string,
     branchId: string
   ): Promise<TaxOfficeResponseDto[]> => {
-    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/api/taxoffices/company/${companyId}/branch/${branchId}/active`);
+    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/v1/taxoffices/company/${companyId}/branch/${branchId}/active`);
     return response.data;
   },
 
@@ -64,7 +64,7 @@ export const TaxOfficeService = {
     taxOfficeName: string,
     companyId: string
   ): Promise<TaxOfficeResponseDto[]> => {
-    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/api/taxoffices/search/by-name`, {
+    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/v1/taxoffices/search/by-name`, {
       headers: { companyId },
       params: { taxOfficeName },
     });
@@ -75,7 +75,7 @@ export const TaxOfficeService = {
     taxOfficeCode: string,
     companyId: string
   ): Promise<TaxOfficeResponseDto[]> => {
-    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/api/taxoffices/search/by-code`, {
+    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/v1/taxoffices/search/by-code`, {
       headers: { companyId },
       params: { taxOfficeCode },
     });
@@ -86,7 +86,7 @@ export const TaxOfficeService = {
     taxOfficeCodeCode: string,
     companyId: string
   ): Promise<TaxOfficeResponseDto[]> => {
-    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/api/taxoffices/search/by-code-code`, {
+    const response = await axiosInstance.get<TaxOfficeResponseDto[]>(`/v1/taxoffices/search/by-code-code`, {
       headers: { companyId },
       params: { taxOfficeCodeCode },
     });
@@ -97,7 +97,7 @@ export const TaxOfficeService = {
     taxOfficeCode: string,
     companyId: string
   ): Promise<boolean> => {
-    const response = await axiosInstance.get<boolean>(`/api/taxoffices/exists/by-code`, {
+    const response = await axiosInstance.get<boolean>(`/v1/taxoffices/exists/by-code`, {
       headers: { companyId },
       params: { taxOfficeCode },
     });
@@ -105,7 +105,7 @@ export const TaxOfficeService = {
   },
 
   countActiveByCompanyId: async (companyId: string): Promise<number> => {
-    const response = await axiosInstance.get<number>(`/api/taxoffices/company/${companyId}/count/active`);
+    const response = await axiosInstance.get<number>(`/v1/taxoffices/company/${companyId}/count/active`);
     return response.data;
   },
 };

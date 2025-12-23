@@ -2,19 +2,19 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { 
   Plus, Search, Filter, Edit, Trash2, Briefcase, Calendar, 
   Building2, Hash, Calculator, Users, Download, Clock,
-  Award, AlertCircle, CheckCircle
+  Award, AlertCircle, CheckCircle, TrendingUp
 } from 'lucide-react';
 import ServiceModal from '../../modals/service/ServiceModal';
 import { getAllServiceCards, createServiceCard, updateServiceCard, deleteServiceCard, ServiceCardResponse, ServiceCardRequest } from '../../services/serviceService';
 import { getAllUnits } from '../../services/unitService';
 import { getAllTaxes } from '../../services/taxService';
-import { getAllPriceTypes } from '../../services/priceTypeService';
 import { ServiceMainGroupService } from '../../services/serviceMainGroupService';
+import { ServicePriceListService } from '../../services/servicePriceListService';
 import { UnitResponseDto } from '../../types/unit';
 import { TaxResponseDto } from '../../types/tax';
 import { ServiceMainGroupResponseDto } from '../../types/serviceMainGroup';
-import { PriceTypeResponseDto } from '../../types/priceType';
-import { useAuth } from '../../context/AuthContext';
+import { ServicePriceListResponseDto as ServicePriceListDto } from '../../types/servicePrice';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -26,10 +26,7 @@ const ServiceCardListPage: React.FC = () => {
   const [filteredServices, setFilteredServices] = useState<ServiceCardResponse[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedUnit, setSelectedUnit] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
-  const [selectedBranch, setSelectedBranch] = useState('');
-  const [selectedTaxRate, setSelectedTaxRate] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingService, setEditingService] = useState<ServiceCardResponse | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -42,7 +39,7 @@ const ServiceCardListPage: React.FC = () => {
   const [units, setUnits] = useState<UnitResponseDto[]>([]);
   const [taxes, setTaxes] = useState<TaxResponseDto[]>([]);
   const [serviceMainGroups, setServiceMainGroups] = useState<ServiceMainGroupResponseDto[]>([]);
-  const [priceTypes, setPriceTypes] = useState<PriceTypeResponseDto[]>([]);
+  const [servicePriceLists, setServicePriceLists] = useState<ServicePriceListDto[]>([]);
   
   const { user } = useAuth();
   const companyId = user?.companyId || '';
@@ -59,13 +56,16 @@ const ServiceCardListPage: React.FC = () => {
   const loadInitialData = useCallback(async (): Promise<void> => {
       setIsLoading(true);
       try {
+      console.log('📊 Hizmet Kartı Verileri Yükleniyor...');
+      console.log('🏢 Company ID:', user?.companyId);
+      
       // Paralel olarak tüm verileri çek
-      const [servicesResponse, unitsResponse, taxesResponse, serviceMainGroupsData, priceTypesDataResponse] = await Promise.all([
+      const [servicesResponse, unitsResponse, taxesResponse, serviceMainGroupsData, servicePriceListsResponse] = await Promise.all([
         getAllServiceCards(user?.companyId || ''),
-        getAllUnits(),
+        getAllUnits(user?.companyId || ''), // companyId eklendi!
         getAllTaxes(user?.companyId || ''),
         ServiceMainGroupService.getAllServiceMainGroupsByCompany(user?.companyId || ''),
-        getAllPriceTypes(user?.companyId || ''),
+        ServicePriceListService.getActiveServicePriceLists(user?.companyId || ''),
       ]);
 
       // API response'ları kontrol et
@@ -73,18 +73,34 @@ const ServiceCardListPage: React.FC = () => {
       const unitsData = unitsResponse.ok ? unitsResponse.data : [];
       const taxesData = taxesResponse.ok ? taxesResponse.data : [];
       const mainGroupsData = serviceMainGroupsData || [];
-      const priceTypesData = priceTypesDataResponse.ok ? priceTypesDataResponse.data : [];
+      const priceListsData = servicePriceListsResponse.ok ? (servicePriceListsResponse.data || []) : [];
+
+      console.log('✅ Yüklenen Veriler:');
+      console.log('  📦 Hizmetler:', servicesData.length);
+      console.log('  📏 Birimler:', unitsData.length);
+      console.log('  🧾 Vergiler:', taxesData.length);
+      console.log('  📂 Ana Gruplar:', mainGroupsData.length);
+      console.log('  💰 Fiyat Listeleri:', priceListsData.length);
+
+      // Eğer birimler veya fiyat tipleri boşsa uyar
+      if (unitsData.length === 0) {
+        console.warn('⚠️ BİRİMLER BULUNAMADI! Lütfen önce birim tanımlayın.');
+        showNotification('error', 'Birim bulunamadı. Lütfen önce birim tanımlayın.');
+      }
+      
+      // Fiyat tipleri endpoint'i henüz implement edilmemiş, sadece console uyarı ver
+      // Fiyat tipleri çağrısı kaldırıldı; endpoint hazır olduğunda tekrar eklenebilir.
 
       setServices(servicesData);
       setFilteredServices(servicesData);
       setUnits(unitsData);
       setTaxes(taxesData);
       setServiceMainGroups(mainGroupsData);
-      setPriceTypes(priceTypesData);
+      setServicePriceLists(priceListsData);
 
       // İlk birim ve vergi değerleri ayarlandı
       } catch (error) {
-      console.error('Error loading initial data:', error);
+      console.error('❌ Error loading initial data:', error);
       showNotification('error', 'Veriler yüklenirken bir hata oluştu.');
       } finally {
         setIsLoading(false);
@@ -103,17 +119,14 @@ const ServiceCardListPage: React.FC = () => {
       return (
         (service.serviceName.toLowerCase().includes(searchTerm.toLowerCase()) ||
          service.serviceCode.toLowerCase().includes(searchTerm.toLowerCase())) &&
-        (selectedUnit === '' || service.unitId === selectedUnit) &&
         (selectedStatus === '' || 
          (selectedStatus === 'ACTIVE' && service.isActive) ||
-         (selectedStatus === 'INACTIVE' && !service.isActive)) &&
-        (selectedBranch === '' || service.branchId === selectedBranch) &&
-        (selectedTaxRate === '' || service.taxRate === parseFloat(selectedTaxRate))
+         (selectedStatus === 'INACTIVE' && !service.isActive))
       );
     });
     setFilteredServices(filtered);
     setCurrentPage(1);
-  }, [searchTerm, selectedUnit, selectedStatus, selectedBranch, selectedTaxRate, services]);
+  }, [searchTerm, selectedStatus, services]);
 
   // Pagination
   const totalPages = Math.ceil(filteredServices.length / itemsPerPage);
@@ -140,6 +153,12 @@ const ServiceCardListPage: React.FC = () => {
     const unit = units.find(u => u.unitId === unitId);
     return unit ? unit.unitName : unitId;
   };
+
+  const getStatusColor = React.useCallback((isActive: boolean): string => {
+    return isActive
+      ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+      : 'bg-red-100 text-red-700 border-red-200';
+  }, []);
 
   const getTaxRateLabel = (taxRate: number): string => {
     if (taxRate === 0) return 'KDV Muaf';
@@ -294,38 +313,38 @@ const ServiceCardListPage: React.FC = () => {
         )}
 
         {/* Header */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
+        <div className="bg-white rounded border p-4 mb-4">
           <div className="flex justify-between items-center">
             <div>
               <h1 className="text-lg font-semibold text-gray-900">Hizmet Kartları</h1>
               <p className="text-sm text-gray-600 mt-0.5">Hizmet kartlarını yönetin</p>
             </div>
             <div className="flex space-x-2">
-              <div className="flex border border-gray-300 rounded-md">
+              <div className="flex border rounded">
                 <button
                   onClick={() => setViewMode('cards')}
                   className={`px-3 py-1.5 text-xs font-medium ${
-                    viewMode === 'cards' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'
+                    viewMode === 'cards' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
                   }`}
                 >
-                  Kart Görünümü
+                  Kart
                 </button>
                 <button
                   onClick={() => setViewMode('table')}
                   className={`px-3 py-1.5 text-xs font-medium ${
-                    viewMode === 'table' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'
+                    viewMode === 'table' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
                   }`}
                 >
-                  Tablo Görünümü
+                  Tablo
                 </button>
               </div>
               <button
                 onClick={exportData}
                 disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border border-gray-300 rounded-md shadow-sm text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+                className="inline-flex items-center px-3 py-1.5 border rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
               >
                 <Download className="w-3 h-3 mr-1" />
-                CSV İndir
+                CSV
               </button>
               <button
                 onClick={() => setIsModalOpen(true)}
@@ -341,107 +360,78 @@ const ServiceCardListPage: React.FC = () => {
 
 
         {/* Statistics Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3 mb-4">
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Toplam Hizmet</p>
-              <p className="text-lg font-semibold text-gray-900">{services.length}</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+          {/* Toplam Hizmet */}
+          <div className="bg-white rounded border p-3">
+            <div className="flex items-center">
+              <div className="p-1.5 bg-slate-100 rounded mr-3">
+                <Briefcase className="w-4 h-4 text-slate-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-600">Toplam Hizmet</p>
+                <p className="text-lg font-semibold text-gray-900">{services.length}</p>
+              </div>
             </div>
           </div>
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Aktif Hizmet</p>
-              <p className="text-lg font-semibold text-gray-900">
-                {services.filter(s => s.isActive).length}
-              </p>
+
+          {/* Aktif Hizmet */}
+          <div className="bg-white rounded border p-3">
+            <div className="flex items-center">
+              <div className="p-1.5 bg-emerald-100 rounded mr-3">
+                <TrendingUp className="w-4 h-4 text-emerald-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-600">Aktif Hizmet</p>
+                <p className="text-lg font-semibold text-gray-900">
+                  {services.filter(s => s.isActive).length}
+                </p>
+              </div>
             </div>
           </div>
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Pasif Hizmet</p>
-              <p className="text-lg font-semibold text-gray-900">
-                {services.filter(s => !s.isActive).length}
-              </p>
-            </div>
-          </div>
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Aktif Şubeler</p>
-              <p className="text-lg font-semibold text-gray-900">
-                {new Set(services.map(s => s.branchId)).size}
-              </p>
-            </div>
-          </div>
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Ort. KDV Oranı</p>
-              <p className="text-lg font-semibold text-gray-900">
-                %{services.length > 0 ? (services.reduce((sum, s) => sum + s.taxRate, 0) / services.length).toFixed(1) : '0'}
-              </p>
+
+          {/* Pasif Hizmet */}
+          <div className="bg-white rounded border p-3">
+            <div className="flex items-center">
+              <div className="p-1.5 bg-red-100 rounded mr-3">
+                <AlertCircle className="w-4 h-4 text-red-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-600">Pasif Hizmet</p>
+                <p className="text-lg font-semibold text-gray-900">
+                  {services.filter(s => !s.isActive).length}
+                </p>
+              </div>
             </div>
           </div>
         </div>
 
 
         {/* Filters */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-3">
+        <div className="bg-white rounded border p-4 mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
+            {/* Hizmet Ara */}
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-3 h-3" />
+              <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400 w-3 h-3" />
               <input
                 type="text"
                 placeholder="Hizmet adı veya kodu ile ara..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-8 w-full border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
+                className="pl-7 w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
               />
             </div>
-            <select
-              value={selectedUnit}
-              onChange={(e) => setSelectedUnit(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
-            >
-              <option value="">Tüm Birimler</option>
-              {units.map((unit) => (
-                <option key={unit.unitId} value={unit.unitId}>
-                  {unit.unitName}
-                </option>
-              ))}
-            </select>
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
-            >
-              <option value="">Tüm Durumlar</option>
-              <option value="ACTIVE">Aktif</option>
-              <option value="INACTIVE">Pasif</option>
-            </select>
-            <select
-              value={selectedBranch}
-              onChange={(e) => setSelectedBranch(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
-            >
-              <option value="">Tüm Şubeler</option>
-              <option value="001">Şube 001</option>
-              <option value="002">Şube 002</option>
-              <option value="003">Şube 003</option>
-            </select>
-            <select
-              value={selectedTaxRate}
-              onChange={(e) => setSelectedTaxRate(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
-            >
-              <option value="">Tüm KDV Oranları</option>
-              {taxes.map((tax) => (
-                <option key={tax.taxId} value={tax.taxRate.toString()}>
-                  {tax.taxRate === 0 ? 'KDV Muaf (%0)' : `%${tax.taxRate} KDV`}
-                </option>
-              ))}
-            </select>
-            <div className="text-xs text-gray-600 flex items-center">
-              <Filter className="w-3 h-3 mr-1" />
-              {filteredServices.length} hizmet listeleniyor
+
+            {/* Durum Filtresi */}
+            <div>
+              <select
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+                className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
+              >
+                <option value="">Tüm Durumlar</option>
+                <option value="ACTIVE">Aktif</option>
+                <option value="INACTIVE">Pasif</option>
+              </select>
             </div>
           </div>
         </div>
@@ -450,14 +440,12 @@ const ServiceCardListPage: React.FC = () => {
         {viewMode === 'cards' ? (
           <>
             {/* Cards View */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mb-4">
               {currentItems.map((service) => (
-                <div key={service.serviceId} className="bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow p-4">
+                <div key={service.serviceId} className="bg-white rounded border hover:shadow-sm transition-shadow p-3">
                   <div className="flex justify-between items-start mb-3">
-                    <div className="flex items-center">
-                      <span className={`text-xs font-medium ${service.isActive ? 'text-green-600' : 'text-red-600'}`}>
-                        {service.isActive ? 'Aktif' : 'Pasif'}
-                      </span>
+                    <div className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
+                      Hizmet Kartı
                     </div>
                     <div className="flex space-x-1">
                       <button
@@ -478,29 +466,28 @@ const ServiceCardListPage: React.FC = () => {
                   </div>
                   
                   <div className="mb-3">
-                    <h3 className="font-medium text-gray-900 text-sm mb-0.5">{service.serviceName}</h3>
-                    <p className="text-xs text-gray-600 font-mono">{service.serviceCode}</p>
+                    <p className="text-xs text-gray-500 font-mono mb-1">{service.serviceCode}</p>
+                    <h3 className="font-medium text-gray-900 text-sm leading-tight">{service.serviceName}</h3>
                   </div>
 
-                  <div className="space-y-1.5 mb-3">
-                    <div className="flex items-center text-xs text-gray-600">
-                      {getUnitIcon(service.unitId)}
-                      <span className="ml-1">Birim: {getUnitLabel(service.unitId)}</span>
+                  <div className="space-y-1 mb-3">
+                    {/* KDV */}
+                    <div className="text-xs text-gray-600">
+                      KDV: %{service.taxRate}
                     </div>
-                    <div className="flex items-center text-xs text-gray-600">
-                      <Calculator className="w-3 h-3 mr-1" />
-                      <span className={`text-xs font-medium ${service.taxRate === 0 ? 'text-green-600' : 'text-blue-600'}`}>{getTaxRateLabel(service.taxRate)}</span>
-                    </div>
-                    <div className="flex items-center text-xs text-gray-600">
-                      <Building2 className="w-3 h-3 mr-1" />
-                      <span>Şube: {service.branchName}</span>
+
+                    {/* Durum */}
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-gray-600">Durum:</span>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(service.isActive)}`}>
+                        {service.isActive ? 'Aktif' : 'Pasif'}
+                      </span>
                     </div>
                   </div>
 
-                  <div className="text-xs text-gray-500">
-                    <p className="mt-1">
-                      Oluşturulma: {new Date(service.creationDate).toLocaleDateString('tr-TR')}
-                    </p>
+                  {/* Oluşturulma Tarihi */}
+                  <div className="text-xs text-gray-500 border-top pt-2 border-t">
+                    <p>{service.creationDate ? new Date(service.creationDate).toLocaleDateString('tr-TR') : ''}</p>
                   </div>
                 </div>
               ))}
@@ -509,7 +496,7 @@ const ServiceCardListPage: React.FC = () => {
         ) : (
           <>
             {/* Table View */}
-            <div className="bg-white rounded-lg shadow-sm overflow-hidden mb-4">
+            <div className="bg-white rounded border overflow-hidden mb-4">
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-gray-200">
                   <thead className="bg-gray-50">
@@ -625,17 +612,17 @@ const ServiceCardListPage: React.FC = () => {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="bg-white rounded-lg shadow-sm px-4 py-3 mb-4">
+          <div className="bg-white rounded border px-4 py-3 mb-4">
             <div className="flex items-center justify-between">
               <div className="text-xs text-gray-700">
                 <span className="font-medium">{startIndex + 1}</span> - <span className="font-medium">{Math.min(endIndex, filteredServices.length)}</span> arası, 
                 toplam <span className="font-medium">{filteredServices.length}</span> hizmet gösteriliyor
               </div>
-              <div className="flex space-x-2">
+              <div className="flex space-x-1">
                 <button
                   onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                   disabled={currentPage === 1}
-                  className="px-2 py-1 border border-gray-300 rounded-md text-xs disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+                  className="px-2 py-1 border rounded text-xs disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
                 >
                   Önceki
                 </button>
@@ -645,7 +632,7 @@ const ServiceCardListPage: React.FC = () => {
                 <button
                   onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                   disabled={currentPage === totalPages}
-                  className="px-2 py-1 border border-gray-300 rounded-md text-xs disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+                  className="px-2 py-1 border rounded text-xs disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
                 >
                   Sonraki
                 </button>
@@ -665,7 +652,7 @@ const ServiceCardListPage: React.FC = () => {
           units={units}
           taxes={taxes}
           serviceMainGroups={serviceMainGroups}
-          priceTypes={priceTypes}
+          servicePriceLists={servicePriceLists}
           companyId={companyId}
           branchId={branchId}
         />

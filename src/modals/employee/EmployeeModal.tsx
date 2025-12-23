@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Save, AlertCircle, User, Hash, DollarSign, Briefcase } from 'lucide-react';
+import { X, Save, AlertCircle, User, Hash, DollarSign, Briefcase, Mail } from 'lucide-react';
 import { EmployeeResponseDto, EmployeeRequestDto } from '../../types/employee';
 import { EmployeeTypeResponseDto } from '../../types/employeeType';
 
@@ -37,6 +37,7 @@ const EmployeeModal: React.FC<EmployeeModalProps> = ({
     employeeSurname: '',
     taxofficeNumber: undefined,
     employeeSalary: undefined,
+    email: '', // Yeni eklendi
     isActive: true,
     companyId: companyId,
     branchId: branchId,
@@ -53,6 +54,7 @@ const EmployeeModal: React.FC<EmployeeModalProps> = ({
           employeeSurname: initialData.employeeSurname,
           taxofficeNumber: initialData.taxofficeNumber || undefined,
           employeeSalary: initialData.employeeSalary || undefined,
+          email: initialData.email || '', // Yeni eklendi
           isActive: initialData.isActive,
           companyId: initialData.companyId,
           branchId: initialData.branchId,
@@ -66,6 +68,7 @@ const EmployeeModal: React.FC<EmployeeModalProps> = ({
           employeeSurname: '',
           taxofficeNumber: undefined,
           employeeSalary: undefined,
+          email: '', // Yeni eklendi
           isActive: true,
           companyId: companyId,
           branchId: branchId,
@@ -284,7 +287,7 @@ const EmployeeModal: React.FC<EmployeeModalProps> = ({
                       </div>
                     )}
                   </div>
-
+                  
                   {/* Çalışan Tipi */}
                   <div className="space-y-1">
                     <label className="block text-xs font-medium text-gray-700">
@@ -314,27 +317,52 @@ const EmployeeModal: React.FC<EmployeeModalProps> = ({
                     )}
                   </div>
                 </div>
-              </div>
 
-              {/* Status Settings */}
-              <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
-                <div className="flex items-center space-x-2 mb-4">
-                  <div className="p-1.5 bg-gray-200 rounded-lg">
-                    <Hash className="w-4 h-4 text-gray-600" />
+                {/* E-posta ve Durum - aynı kart içinde */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                  {/* E-posta */}
+                  <div className="space-y-1">
+                    <label className="block text-xs font-medium text-gray-700">
+                      E-posta (Opsiyonel)
+                    </label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+                      <input
+                        type="email"
+                        name="email"
+                        value={formData.email || ''}
+                        onChange={handleChange}
+                        placeholder="örnek@şirket.com"
+                        className={`w-full pl-10 pr-3 py-2 border rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition-colors ${
+                          errors.email ? 'border-red-300' : 'border-gray-200'
+                        }`}
+                      />
+                    </div>
+                    {errors.email && (
+                      <div className="flex items-center text-xs text-red-600">
+                        <AlertCircle className="w-3 h-3 mr-1" />
+                        {errors.email}
+                      </div>
+                    )}
                   </div>
-                  <h4 className="text-sm font-semibold text-gray-900">Durum Ayarları</h4>
-                </div>
-                <div className="flex space-x-6">
-                  <label className="flex items-center">
-                    <input
-                      type="checkbox"
+
+                  {/* Durum */}
+                  <div className="space-y-1">
+                    <label className="block text-xs font-medium text-gray-700">
+                      Durum <span className="text-red-500">*</span>
+                    </label>
+                    <select
                       name="isActive"
-                      checked={formData.isActive}
-                      onChange={handleChange}
-                      className="h-4 w-4 text-slate-600 focus:ring-slate-500 border-gray-300 rounded"
-                    />
-                    <span className="ml-2 text-xs text-gray-700">Aktif</span>
-                  </label>
+                      value={formData.isActive ? 'true' : 'false'}
+                      onChange={(e) =>
+                        setFormData(prev => ({ ...prev, isActive: e.target.value === 'true' }))
+                      }
+                      className="w-full border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition-colors"
+                    >
+                      <option value="true">Aktif</option>
+                      <option value="false">Pasif</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </form>
@@ -372,6 +400,97 @@ const EmployeeModal: React.FC<EmployeeModalProps> = ({
 };
 
 export default EmployeeModal;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

@@ -4,7 +4,8 @@ import { ServiceCardResponse, ServiceCardRequest } from '../../services/serviceS
 import { UnitResponseDto } from '../../types/unit';
 import { TaxResponseDto } from '../../types/tax';
 import { ServiceMainGroupResponseDto } from '../../types/serviceMainGroup';
-import { PriceTypeResponseDto, ServicePriceDefinitionRequestDto } from '../../types/service';
+import { ServicePriceDefinitionRequestDto } from '../../types/service';
+import { ServicePriceListResponseDto as ServicePriceListDto } from '../../types/servicePrice';
 import SearchableSelect from '../../components/form/SearchableSelect';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -26,7 +27,7 @@ interface ServiceModalProps {
   units: UnitResponseDto[];
   taxes: TaxResponseDto[];
   serviceMainGroups: ServiceMainGroupResponseDto[];
-  priceTypes: PriceTypeResponseDto[];
+  servicePriceLists: ServicePriceListDto[];
   companyId: string;
   branchId: string;
 }
@@ -100,57 +101,95 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
   units,
   taxes,
   serviceMainGroups,
-  priceTypes,
+  servicePriceLists,
   companyId,
   branchId
 }) => {
   const [formData, setFormData] = React.useState({
     serviceName: '',
     serviceCode: '',
-    unitId: units.length > 0 ? units[0].unitId : '',
-    taxRate: taxes.length > 0 ? taxes[0].taxRate : 0,
-    mainGroupId: serviceMainGroups.length > 0 ? serviceMainGroups[0].mainGroupId : '',
+    unitId: '',
+    taxRate: 0,
+    mainGroupId: '',
     isActive: true,
+    companyId: companyId,
+    branchId: branchId,
     servicePriceDefinitions: [] as ServicePrice[],
   });
 
   React.useEffect(() => {
-    if (initialData) {
-      setFormData({
-        serviceName: initialData.serviceName,
-        serviceCode: initialData.serviceCode,
-        unitId: initialData.unitId,
-        taxRate: initialData.taxRate,
-        mainGroupId: initialData.mainGroupId || (serviceMainGroups.length > 0 ? serviceMainGroups[0].mainGroupId : ''),
-        isActive: initialData.isActive,
-        servicePriceDefinitions: initialData.servicePriceDefinitions.map(price => ({ ...price, localId: uuidv4() })) || [],
+    if (open) {
+      console.log('🔄 Hizmet Modal Açıldı');
+      console.log('📊 Mevcut Veriler:', {
+        units: units.length,
+        taxes: taxes.length,
+        serviceMainGroups: serviceMainGroups.length,
+        servicePriceLists: servicePriceLists.length
       });
-    } else if (units.length > 0 || taxes.length > 0 || serviceMainGroups.length > 0 || priceTypes.length > 0) {
-      setFormData(prev => ({
-        ...prev,
-        unitId: units.length > 0 ? units[0].unitId : '',
-        taxRate: taxes.length > 0 ? taxes[0].taxRate : 0,
-        mainGroupId: serviceMainGroups.length > 0 ? serviceMainGroups[0].mainGroupId : '',
-        servicePriceDefinitions: []
-      }));
-    } else {
-      setFormData({
-        serviceName: '',
-        serviceCode: '',
-        unitId: '',
-        taxRate: 0,
-        mainGroupId: '',
-        isActive: true,
-        servicePriceDefinitions: []
-      });
+
+      if (initialData) {
+        console.log('✏️ Düzenleme Modu - initialData:', initialData);
+        setFormData({
+          serviceName: initialData.serviceName,
+          serviceCode: initialData.serviceCode,
+          unitId: initialData.unitId,
+          taxRate: initialData.taxRate,
+          mainGroupId: initialData.mainGroupId || (serviceMainGroups.length > 0 ? serviceMainGroups[0].mainGroupId : ''),
+          isActive: initialData.isActive,
+          companyId: companyId,
+          branchId: branchId,
+          // backend bazı kayıtlarda servicePriceDefinitions null/undefined döndürebiliyor
+          servicePriceDefinitions: initialData.servicePriceDefinitions?.map(price => ({ ...price, localId: uuidv4() })) ?? [],
+        });
+      } else {
+        console.log('✨ Yeni Kayıt Modu');
+        setFormData({
+          serviceName: '',
+          serviceCode: '',
+          unitId: units.length > 0 ? units[0].unitId : '',
+          taxRate: taxes.length > 0 ? taxes[0].taxRate : 18,
+          mainGroupId: serviceMainGroups.length > 0 ? serviceMainGroups[0].mainGroupId : '',
+          isActive: true,
+          companyId: companyId,
+          branchId: branchId,
+          servicePriceDefinitions: []
+        });
+        console.log('✅ Varsayılan değerler atandı:', {
+          unitId: units.length > 0 ? units[0].unitId : 'YOK',
+          taxRate: taxes.length > 0 ? taxes[0].taxRate : 18,
+          mainGroupId: serviceMainGroups.length > 0 ? serviceMainGroups[0].mainGroupId : 'YOK'
+        });
+      }
     }
-  }, [initialData, units, taxes, serviceMainGroups, priceTypes]);
+  }, [open, initialData, units, taxes, serviceMainGroups, servicePriceLists.length, companyId, branchId]);
+
+  // Prevent body scroll when modal is open
+  React.useEffect(() => {
+    if (open) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [open]);
+
+  // ESC key handler
+  React.useEffect(() => {
+    if (!open) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [open, onClose]);
 
   // Form submit handler - formData ref kullanarak
   const formDataRef = React.useRef(formData);
   formDataRef.current = formData;
 
-  const validateForm = (data: ServiceCardRequest, availablePriceTypes: PriceTypeResponseDto[]): FormErrors => {
+  const validateForm = (data: ServiceCardRequest): FormErrors => {
     const newErrors: FormErrors = {};
     if (!data.serviceName) newErrors.serviceName = 'Hizmet Adı gereklidir.';
     if (!data.serviceCode) newErrors.serviceCode = 'Hizmet Kodu gereklidir.';
@@ -161,11 +200,7 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
     data.servicePriceDefinitions.forEach((price, index) => {
       if (!price.servicePrice) newErrors[`servicePriceDefinitions[${index}].servicePrice`] = 'Hizmet Fiyatı gereklidir.';
       if (!price.currency) newErrors[`servicePriceDefinitions[${index}].currency`] = 'Para Birimi gereklidir.';
-      // Only validate priceType if there are available price types to select from.
-      // If priceTypes is empty, it means no selection is possible, so don't block submission here.
-      if (availablePriceTypes.length > 0 && !price.priceType) {
-        newErrors[`servicePriceDefinitions[${index}].priceType`] = 'Fiyat Tipi gereklidir.';
-      }
+      if (!price.priceListId) newErrors[`servicePriceDefinitions[${index}].priceListId`] = 'Fiyat Listesi gereklidir.';
     });
 
     return newErrors;
@@ -173,7 +208,7 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
 
   const handleSubmit = React.useCallback((e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const newErrors = validateForm(formDataRef.current, priceTypes);
+    const newErrors = validateForm(formDataRef.current);
     if (Object.keys(newErrors).length > 0) {
       // Set errors and potentially show a notification
       console.error('Form validation errors:', newErrors);
@@ -184,10 +219,11 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
     // Remove localId before submitting
     const submissionData = {
       ...formDataRef.current,
-      servicePriceDefinitions: formDataRef.current.servicePriceDefinitions.map(({ localId, ...rest }) => rest)
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      servicePriceDefinitions: formDataRef.current.servicePriceDefinitions.map(({ localId: _localId, ...rest }) => rest)
     };
     onSubmit(submissionData);
-  }, [onSubmit, priceTypes]);
+  }, [onSubmit]);
 
   // Her input için ayrı callback'ler - stable referanslar
   const handleServiceNameChange = React.useCallback((value: string | number) => {
@@ -215,6 +251,7 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
   }, []);
 
   const handleAddPriceDefinition = React.useCallback(() => {
+    const defaultPriceListId = servicePriceLists.length > 0 ? servicePriceLists[0].servicePriceListId : '';
     setFormData(prev => ({
       ...prev,
       servicePriceDefinitions: [
@@ -226,11 +263,12 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
           serviceId: initialData?.serviceId || '',
           servicePrice: 0,
           currency: 'TL', // Varsayılan para birimi
-          priceType: priceTypes.length > 0 ? priceTypes[0].priceTypeId : '', // Varsayılan fiyat tipi
+          priceType: 'LISTE', // backend bekliyorsa boş kalmasın
+          priceListId: defaultPriceListId,
         }
       ]
     }));
-  }, [companyId, branchId, initialData, priceTypes]);
+  }, [companyId, branchId, initialData, servicePriceLists]);
 
   const handleRemovePriceDefinition = React.useCallback((localId: string) => {
     setFormData(prev => ({
@@ -303,7 +341,31 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
                 </div>
                 <h4 className="text-sm font-semibold text-gray-900">Hizmet Bilgileri</h4>
               </div>
+              
+              {/* Birim Uyarısı */}
+              {units.length === 0 && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <div className="flex items-start space-x-2">
+                    <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" />
+                    <div className="text-xs text-red-800">
+                      <p className="font-semibold mb-1">Birim Tanımlı Değil!</p>
+                      <p>Hizmet kartı oluşturmak için önce birim tanımlamanız gerekiyor. Lütfen "Ayarlar → Birimler" menüsünden birim ekleyin.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <InputField
+                  label="Hizmet Kodu"
+                  required
+                  placeholder="WEB001"
+                  value={formData.serviceCode}
+                  onChange={handleServiceCodeChange}
+                  error={errors.serviceCode}
+                />
+              
+              
                 <InputField
                   label="Hizmet Adı"
                   required
@@ -312,27 +374,48 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
                   onChange={handleServiceNameChange}
                   error={errors.serviceName}
                 />
-                <InputField
-                  label="Hizmet Kodu"
-                  required
-                  placeholder="WEB001"
-                  value={formData.serviceCode}
-                  onChange={handleServiceCodeChange}
-                  error={errors.serviceCode}
-                />
-                
+               
+
+                {/* KDV Oranı */}
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-gray-700">
+                    KDV Oranı <span className="text-red-500">*</span>
+                  </label>
+                  <SearchableSelect
+                    options={taxes.map(tax => ({ value: String(tax.taxRate), label: tax.taxRate === 0 ? 'KDV Muaf (%0)' : `%${tax.taxRate} KDV` }))}
+                    value={String(formData.taxRate)}
+                    onChange={handleTaxRateChange}
+                    placeholder="KDV Oranı Seçiniz"
+                    helperText="En az 2 harf ile arayabilirsiniz"
+                    className={`${errors.taxRate ? 'border-red-300' : 'border-gray-200'}`}
+                  />
+                  {errors.taxRate && (
+                    <div className="flex items-center text-xs text-red-600">
+                      <AlertCircle className="w-3 h-3 mr-1" />
+                      {errors.taxRate}
+                    </div>
+                  )}
+                </div>
+
+                {/* Birim */}
                 <div className="space-y-1">
                   <label className="block text-xs font-medium text-gray-700">
                     Birim <span className="text-red-500">*</span>
                   </label>
-                  <SearchableSelect
-                    options={units.map(unit => ({ value: unit.unitId, label: unit.unitName }))}
-                    value={formData.unitId}
-                    onChange={handleUnitChange}
-                    placeholder="Birim Seçiniz"
-                    helperText="En az 2 harf ile arayabilirsiniz"
-                    className={`${errors.unitId ? 'border-red-300' : 'border-gray-200'}`}
-                  />
+                  {units.length === 0 ? (
+                    <div className="w-full border border-red-300 bg-red-50 rounded-lg px-3 py-2 text-xs text-red-600">
+                      Birim bulunamadı
+                    </div>
+                  ) : (
+                    <SearchableSelect
+                      options={units.map(unit => ({ value: unit.unitId, label: unit.unitName }))}
+                      value={formData.unitId}
+                      onChange={handleUnitChange}
+                      placeholder="Birim Seçiniz"
+                      helperText="En az 2 harf ile arayabilirsiniz"
+                      className={`${errors.unitId ? 'border-red-300' : 'border-gray-200'}`}
+                    />
+                  )}
                   {errors.unitId && (
                     <div className="flex items-center text-xs text-red-600">
                       <AlertCircle className="w-3 h-3 mr-1" />
@@ -340,9 +423,9 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
                     </div>
                   )}
                 </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                <div className="md:col-span-2 space-y-1">
+
+                {/* Hizmet Ana Grubu */}
+                <div className="space-y-1">
                   <label className="block text-xs font-medium text-gray-700">
                     Hizmet Ana Grubu <span className="text-red-500">*</span>
                   </label>
@@ -361,110 +444,8 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
                     </div>
                   )}
                 </div>
-              </div>
-            </div>
 
-            {/* Service Price Definitions */}
-            <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center space-x-2">
-                  <div className="p-1.5 bg-gray-200 rounded-lg">
-                    <Calculator className="w-4 h-4 text-gray-600" />
-                  </div>
-                  <h4 className="text-sm font-semibold text-gray-900">Hizmet Fiyat Tanımları</h4>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAddPriceDefinition}
-                  className="inline-flex items-center px-3 py-1.5 bg-gray-600 hover:bg-gray-700 text-white rounded-lg shadow-sm text-xs font-medium"
-                >
-                  <Plus className="-ml-0.5 mr-2 h-4 w-4" />
-                  Fiyat Ekle
-                </button>
-              </div>
-              {formData.servicePriceDefinitions.length === 0 && (
-                <p className="text-sm text-gray-500">Henüz fiyat tanımı eklenmedi.</p>
-              )}
-              <div className="space-y-4">
-                {formData.servicePriceDefinitions.map((price, index) => (
-                  <div key={price.localId} className="border border-gray-200 rounded-lg p-3 relative">
-                    <button
-                      type="button"
-                      onClick={() => handleRemovePriceDefinition(price.localId)}
-                      className="absolute top-2 right-2 text-gray-400 hover:text-red-600"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                    <p className="text-xs font-medium text-gray-700 mb-3">Fiyat Tanımı #{index + 1}</p>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                      <InputField
-                        label="Hizmet Fiyatı"
-                        type="number"
-                        required
-                        value={price.servicePrice}
-                        onChange={(value) => handlePriceDefinitionChange(price.localId, 'servicePrice', value)}
-                        error={errors[`servicePriceDefinitions[${index}].servicePrice`]}
-                      />
-                      <InputField
-                        label="Para Birimi"
-                        required
-                        value={price.currency}
-                        onChange={(value) => handlePriceDefinitionChange(price.localId, 'currency', value as string)}
-                        error={errors[`servicePriceDefinitions[${index}].currency`]}
-                      />
-                      <div className="space-y-1">
-                        <label className="block text-xs font-medium text-gray-700">
-                          Fiyat Tipi <span className="text-red-500">*</span>
-                        </label>
-                        <SearchableSelect
-                          options={priceTypes.map(ptype => ({ value: ptype.priceTypeId, label: ptype.priceTypeName }))}
-                          value={price.priceType}
-                          onChange={(value) => handlePriceDefinitionChange(price.localId, 'priceType', value as string)}
-                          placeholder="Fiyat Tipi Seçiniz"
-                          helperText=""
-                          className={`${errors[`servicePriceDefinitions[${index}].priceType`] ? 'border-red-300' : 'border-gray-200'}`}
-                        />
-                        {errors[`servicePriceDefinitions[${index}].priceType`] && (
-                          <div className="flex items-center text-xs text-red-600">
-                            <AlertCircle className="w-3 h-3 mr-1" />
-                            {errors[`servicePriceDefinitions[${index}].priceType`]}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Tax and Status */}
-            <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
-              <div className="flex items-center space-x-2 mb-4">
-                <div className="p-1.5 bg-gray-200 rounded-lg">
-                  <Calculator className="w-4 h-4 text-gray-600" />
-                </div>
-                <h4 className="text-sm font-semibold text-gray-900">KDV ve Durum</h4>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="block text-xs font-medium text-gray-700">
-                    KDV Oranı <span className="text-red-500">*</span>
-                  </label>
-                  <SearchableSelect
-                    options={taxes.map(tax => ({ value: tax.taxRate, label: tax.taxRate === 0 ? 'KDV Muaf (%0)' : `%${tax.taxRate} KDV` }))}
-                    value={formData.taxRate}
-                    onChange={handleTaxRateChange}
-                    placeholder="KDV Oranı Seçiniz"
-                    helperText="En az 2 harf ile arayabilirsiniz"
-                    className={`${errors.taxRate ? 'border-red-300' : 'border-gray-200'}`}
-                  />
-                  {errors.taxRate && (
-                    <div className="flex items-center text-xs text-red-600">
-                      <AlertCircle className="w-3 h-3 mr-1" />
-                      {errors.taxRate}
-                    </div>
-                  )}
-                </div>
+                {/* Durum */}
                 <div className="space-y-1">
                   <label className="block text-xs font-medium text-gray-700">
                     Durum <span className="text-red-500">*</span>
@@ -487,6 +468,93 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
               </div>
             </div>
 
+            {/* Service Price Definitions */}
+            <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center space-x-2">
+                  <div className="p-1.5 bg-gray-200 rounded-lg">
+                    <Calculator className="w-4 h-4 text-gray-600" />
+                  </div>
+                  <h4 className="text-sm font-semibold text-gray-900">Hizmet Fiyat Tanımları</h4>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddPriceDefinition}
+                  className="inline-flex items-center px-3 py-1.5 bg-gray-600 hover:bg-gray-700 text-white rounded-lg shadow-sm text-xs font-medium transition-colors"
+                >
+                  <Plus className="-ml-0.5 mr-2 h-4 w-4" />
+                  Fiyat Ekle
+                </button>
+              </div>
+              
+              {servicePriceLists.length === 0 && (
+                <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <div className="flex items-start space-x-2">
+                    <AlertCircle className="w-4 h-4 text-amber-700 mt-0.5 flex-shrink-0" />
+                    <div className="text-xs text-amber-900">
+                      <p className="font-semibold mb-1">Bilgilendirme</p>
+                      <p>Henüz fiyat listesi bulunamadı. Önce “Hizmet Fiyat Tanımlama” ekranından fiyat listesi oluştur.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
+              {formData.servicePriceDefinitions.length === 0 && (
+                <p className="text-sm text-gray-500">Henüz fiyat tanımı eklenmedi.</p>
+              )}
+              <div className="space-y-4">
+                {formData.servicePriceDefinitions.map((price, index) => (
+                  <div key={price.localId} className="border border-gray-200 rounded-lg p-3 relative">
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePriceDefinition(price.localId)}
+                      className="absolute top-2 right-2 text-gray-400 hover:text-red-600"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                    <p className="text-xs font-medium text-gray-700 mb-3">Fiyat Tanımı #{index + 1}</p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <label className="block text-xs font-medium text-gray-700">
+                          Fiyat Listesi <span className="text-red-500">*</span>
+                        </label>
+                        <SearchableSelect
+                          options={servicePriceLists.map(pl => ({ value: pl.servicePriceListId, label: `${pl.priceListCode} - ${pl.priceListName}` }))}
+                          value={price.priceListId || ''}
+                          onChange={(value) => handlePriceDefinitionChange(price.localId, 'priceListId', value as string)}
+                          placeholder="Fiyat Listesi Seçiniz"
+                          helperText=""
+                          className={`${errors[`servicePriceDefinitions[${index}].priceListId`] ? 'border-red-300' : 'border-gray-200'}`}
+                        />
+                        {errors[`servicePriceDefinitions[${index}].priceListId`] && (
+                          <div className="flex items-center text-xs text-red-600">
+                            <AlertCircle className="w-3 h-3 mr-1" />
+                            {errors[`servicePriceDefinitions[${index}].priceListId`]}
+                          </div>
+                        )}
+                      </div>
+                      <InputField
+                        label="Hizmet Fiyatı"
+                        type="number"
+                        required
+                        value={price.servicePrice}
+                        onChange={(value) => handlePriceDefinitionChange(price.localId, 'servicePrice', value)}
+                        error={errors[`servicePriceDefinitions[${index}].servicePrice`]}
+                      />
+                      <InputField
+                        label="Para Birimi"
+                        required
+                        value={price.currency}
+                        onChange={(value) => handlePriceDefinitionChange(price.localId, 'currency', value as string)}
+                        error={errors[`servicePriceDefinitions[${index}].currency`]}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+           
             
           </form>
         </div>

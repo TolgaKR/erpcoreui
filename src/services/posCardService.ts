@@ -1,7 +1,7 @@
 import axiosInstance from '../config/axiosConfig';
 import { PosRequestDto, PosResponseDto } from '../types/pos';
 
-const API_URL = '/api/pos'; // Backend endpoint
+const API_URL = '/v1/pos'; // Backend endpoint
 
 export const PosCardService = {
   // Belirli bir şirket ve şubeye ait tüm POS kartlarını getirir.
@@ -58,6 +58,51 @@ export const PosCardService = {
     }
   }
 };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

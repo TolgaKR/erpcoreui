@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context';
 
 /**
  * Kullanıcı aktivitelerini dinler ve idle timeout'u yönetir

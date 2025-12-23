@@ -1,7 +1,7 @@
 import { apiRequestWithHeaders } from './api';
 import { BranchRequestDto, BranchResponseDto } from '../types/branch.ts';
 
-const API_URL = '/branches';
+const API_URL = '/v1/branches';
 
 // Yeni bir şube oluşturur. (POST /api/branches)
 export const createBranch = (request: BranchRequestDto) => {

@@ -11,17 +11,29 @@ import {
   Info,
   Award,
   Zap,
-  Star
+  Star,
+  Plus,
+  Trash2
 } from 'lucide-react';
 import { getAllUnits } from '../../services/unitService';
 import { getAllTaxes } from '../../services/taxService';
+import { getAllPriceTypes } from '../../services/priceTypeService';
 import { ServiceMainGroupService } from '../../services/serviceMainGroupService';
 import { UnitResponseDto } from '../../types/unit';
 import { TaxResponseDto } from '../../types/tax';
 import { ServiceMainGroupResponseDto } from '../../types/serviceMainGroup';
-import { useAuth } from '../../context/AuthContext';
+import { PriceTypeResponseDto, ServicePriceDefinitionRequestDto } from '../../types/service';
+import { useAuth } from '../../context';
+import { v4 as uuidv4 } from 'uuid';
+import { createServiceCard, ServiceCardRequest } from '../../services/serviceService';
+import { ServicePriceListService } from '../../services/servicePriceListService';
+import { ServicePriceListResponseDto as ServicePriceListDto } from '../../types/servicePrice';
 
-interface ServiceCardRequest {
+interface ServicePrice extends ServicePriceDefinitionRequestDto {
+  localId: string;
+}
+
+interface ServiceCardFormState {
   menuId: string;
   mainMenuId: string;
   createdUserId: string;
@@ -33,6 +45,7 @@ interface ServiceCardRequest {
   isActive: boolean;
   branchCode: string;
   companyCode: string;
+  servicePriceDefinitions: ServicePrice[];
 }
 
 interface ValidationError {
@@ -58,8 +71,10 @@ const ServiceCardCreatePage: React.FC = () => {
   const [units, setUnits] = useState<UnitResponseDto[]>([]);
   const [taxes, setTaxes] = useState<TaxResponseDto[]>([]);
   const [serviceMainGroups, setServiceMainGroups] = useState<ServiceMainGroupResponseDto[]>([]);
+  const [priceTypes, setPriceTypes] = useState<PriceTypeResponseDto[]>([]);
+  const [servicePriceLists, setServicePriceLists] = useState<ServicePriceListDto[]>([]);
   
-  const [formData, setFormData] = useState<ServiceCardRequest>({
+  const [formData, setFormData] = useState<ServiceCardFormState>({
     menuId: '',
     mainMenuId: '',
     createdUserId: '',
@@ -70,7 +85,8 @@ const ServiceCardCreatePage: React.FC = () => {
     taxRate: null, // KDV oranı veritabanından seçilecek
     isActive: true,
     branchCode: user?.branchId || '001',
-    companyCode: user?.companyId || '001'
+    companyCode: user?.companyId || '001',
+    servicePriceDefinitions: []
   });
 
   const [errors, setErrors] = useState<ValidationError[]>([]);
@@ -85,21 +101,27 @@ const ServiceCardCreatePage: React.FC = () => {
       if (!user?.companyId) return;
 
       try {
-        // Paralel olarak units, taxes ve serviceMainGroups verilerini çek
-        const [unitsResponse, taxesResponse, serviceMainGroupsData] = await Promise.all([
+        // Paralel olarak units, taxes, serviceMainGroups ve priceTypes verilerini çek
+        const [unitsResponse, taxesResponse, serviceMainGroupsData, priceTypesResponse, priceListsResponse] = await Promise.all([
           getAllUnits(user.companyId),
           getAllTaxes(user.companyId),
-          ServiceMainGroupService.getAllServiceMainGroupsByCompany(user.companyId)
+          ServiceMainGroupService.getAllServiceMainGroupsByCompany(user.companyId),
+          getAllPriceTypes(user.companyId).catch(() => ({ ok: false, data: [] })),
+          ServicePriceListService.getActiveServicePriceLists(user.companyId).catch(() => ({ ok: false, data: [] }))
         ]);
 
         // API response'ları kontrol et
         const unitsData = unitsResponse.ok ? unitsResponse.data : [];
         const taxesData = taxesResponse.ok ? taxesResponse.data : [];
         const mainGroupsData = serviceMainGroupsData || [];
+        const priceTypesData = priceTypesResponse.ok ? priceTypesResponse.data : [];
+        const priceListsData = priceListsResponse.ok ? (priceListsResponse.data || []) : [];
 
         setUnits(unitsData);
         setTaxes(taxesData);
         setServiceMainGroups(mainGroupsData);
+        setPriceTypes(priceTypesData);
+        setServicePriceLists(priceListsData);
 
         // İlk değerleri form'a set et
         setFormData(prev => ({
@@ -119,7 +141,7 @@ const ServiceCardCreatePage: React.FC = () => {
   }, [user?.companyId, user?.branchId]);
 
   // Field configurations with service-specific customizations
-  const fieldConfigs: Record<keyof ServiceCardRequest, FieldInfo> = {
+  const fieldConfigs: Record<keyof ServiceCardFormState, FieldInfo> = {
     menuId: {
       label: 'Menü ID',
       placeholder: 'Hizmet menü referansını girin',
@@ -261,11 +283,18 @@ const ServiceCardCreatePage: React.FC = () => {
   const validateForm = (): boolean => {
     const newErrors: ValidationError[] = [];
     
-    (Object.keys(formData) as Array<keyof ServiceCardRequest>).forEach(field => {
-      const error = validateField(field, formData[field]);
+    (Object.keys(formData) as Array<keyof ServiceCardFormState>).forEach(field => {
+      const error = validateField(field as any, (formData as any)[field]);
       if (error) {
         newErrors.push({ field, message: error });
       }
+    });
+
+    // Çoklu fiyat tanımı validasyonu
+    formData.servicePriceDefinitions.forEach((p, idx) => {
+      if (!p.priceListId) newErrors.push({ field: `servicePriceDefinitions[${idx}].priceListId`, message: `Fiyat Tanımı #${idx + 1}: Fiyat listesi seçilmelidir.` });
+      if (!p.priceType) newErrors.push({ field: `servicePriceDefinitions[${idx}].priceType`, message: `Fiyat Tanımı #${idx + 1}: Fiyat tipi seçilmelidir.` });
+      if (!p.currency) newErrors.push({ field: `servicePriceDefinitions[${idx}].currency`, message: `Fiyat Tanımı #${idx + 1}: Para birimi seçilmelidir.` });
     });
 
     setErrors(newErrors);
@@ -273,7 +302,7 @@ const ServiceCardCreatePage: React.FC = () => {
     return newErrors.length === 0;
   };
 
-  const handleInputChange = (field: keyof ServiceCardRequest, value: ServiceCardRequest[keyof ServiceCardRequest]) => {
+  const handleInputChange = (field: keyof ServiceCardFormState, value: ServiceCardFormState[keyof ServiceCardFormState]) => {
     setFormData(prev => ({
       ...prev,
       [field]: value
@@ -288,8 +317,50 @@ const ServiceCardCreatePage: React.FC = () => {
     }
   };
 
+  // Price Definition Functions
+  const handleAddPriceDefinition = () => {
+    const defaultPriceListId = servicePriceLists.length > 0 ? servicePriceLists[0].servicePriceListId : '';
+    setFormData(prev => ({
+      ...prev,
+      servicePriceDefinitions: [
+        ...prev.servicePriceDefinitions,
+        {
+          localId: uuidv4(),
+          serviceId: '',
+          companyId: user?.companyId || '',
+          branchId: user?.branchId || '',
+          priceListId: defaultPriceListId,
+          servicePrice: 0,
+          currency: 'TL',
+          priceType: priceTypes.length > 0 ? priceTypes[0].priceTypeId : ''
+        }
+      ]
+    }));
+  };
+
+  const handleRemovePriceDefinition = (localId: string) => {
+    setFormData(prev => ({
+      ...prev,
+      servicePriceDefinitions: prev.servicePriceDefinitions.filter(p => p.localId !== localId)
+    }));
+  };
+
+  const handlePriceDefinitionChange = (localId: string, field: keyof ServicePrice, value: any) => {
+    setFormData(prev => ({
+      ...prev,
+      servicePriceDefinitions: prev.servicePriceDefinitions.map(p =>
+        p.localId === localId ? { ...p, [field]: value } : p
+      )
+    }));
+  };
+
   const handleSubmit = async () => {
     if (!validateForm()) {
+      return;
+    }
+
+    if (!user?.companyId || !user?.branchId) {
+      alert('Şirket veya şube bilgileri eksik. Lütfen tekrar giriş yapın.');
       return;
     }
 
@@ -298,31 +369,62 @@ const ServiceCardCreatePage: React.FC = () => {
     try {
       console.log('Hizmet kartı oluşturuluyor:', formData);
       
-      // API call simulation
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      // formData'yı ServiceCardRequest formatına dönüştür
+      const serviceCardRequest: Omit<ServiceCardRequest, 'serviceId'> = {
+        serviceCode: formData.code,
+        serviceName: formData.name,
+        unitId: formData.unit,
+        taxRate: formData.taxRate || 0,
+        isActive: formData.isActive,
+        companyId: user.companyId,
+        branchId: user.branchId,
+        mainGroupId: formData.mainGroupId || undefined,
+        servicePriceDefinitions: formData.servicePriceDefinitions.map(({ localId: _localId, ...price }) => ({
+          companyId: user.companyId,
+          branchId: user.branchId,
+          priceListId: price.priceListId,
+          servicePrice: price.servicePrice,
+          currency: price.currency,
+          priceType: price.priceType,
+        })),
+      };
+
+      console.log('API çağrısı yapılıyor:', serviceCardRequest);
       
-      setIsSaved(true);
-      setTimeout(() => {
-        setIsSaved(false);
-        // Form reset
-        setFormData({
-          menuId: '',
-          mainMenuId: '',
-          createdUserId: '',
-          name: '',
-          code: '',
-          mainGroupId: serviceMainGroups.length > 0 ? serviceMainGroups[0].mainGroupId : '',
-          unit: units.length > 0 ? units[0].unitId : '',
-          taxRate: taxes.length > 0 ? taxes[0].taxRate : null,
-          isActive: true,
-          branchCode: user?.branchId || '001',
-          companyCode: user?.companyId || '001'
-        });
-        setActiveSection('basic');
-      }, 2000);
-    } catch (error) {
+      const response = await createServiceCard(
+        serviceCardRequest,
+        user.companyId,
+        user.branchId
+      );
+
+      if (response.ok && response.data) {
+        console.log('Hizmet kartı başarıyla oluşturuldu:', response.data);
+        setIsSaved(true);
+        setTimeout(() => {
+          setIsSaved(false);
+          // Form reset
+          setFormData({
+            menuId: '',
+            mainMenuId: '',
+            createdUserId: '',
+            name: '',
+            code: '',
+            mainGroupId: serviceMainGroups.length > 0 ? serviceMainGroups[0].mainGroupId : '',
+            unit: units.length > 0 ? units[0].unitId : '',
+            taxRate: taxes.length > 0 ? taxes[0].taxRate : null,
+            isActive: true,
+            branchCode: user?.branchId || '001',
+            companyCode: user?.companyId || '001',
+            servicePriceDefinitions: []
+          });
+          setActiveSection('basic');
+        }, 2000);
+      } else {
+        throw new Error(response.message || 'Hizmet kartı oluşturulurken bir hata oluştu.');
+      }
+    } catch (error: any) {
       console.error('Hata:', error);
-      alert('Hizmet kartı oluşturulurken bir hata oluştu!');
+      alert(error.message || 'Hizmet kartı oluşturulurken bir hata oluştu!');
     } finally {
       setIsLoading(false);
     }
@@ -609,34 +711,205 @@ const ServiceCardCreatePage: React.FC = () => {
                   <h2 className="text-2xl font-bold text-gray-900">{getSectionTitle(activeSection)}</h2>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {getFieldsByCategory(activeSection).map(field => (
-                    <div key={field} className={field === 'name' || field === 'mainGroupId' ? 'md:col-span-2' : ''}>
-                      <label className="block text-sm font-semibold text-gray-700 mb-3">
-                        {fieldConfigs[field].label} 
-                        <span className="text-red-500 ml-1">*</span>
-                        {field === 'unit' && (
-                          <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full">
-                            Faturalandırma Birimi
-                          </span>
-                        )}
-                        {field === 'mainGroupId' && (
-                          <span className="ml-2 text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full">
-                            Hizmet Kategorisi
-                          </span>
-                        )}
-                      </label>
-                      {renderField(field)}
-                      {getFieldError(field) && (
-                        <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg">
-                          <p className="text-sm text-red-600 flex items-center space-x-2">
-                            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                            <span>{getFieldError(field)}</span>
-                          </p>
-                        </div>
-                      )}
+                {/* Price Definitions Section - Always visible */}
+                {activeSection === 'business' && (
+                  <div className="mb-8 p-6 bg-gradient-to-br from-green-50 to-blue-50 rounded-xl border-2 border-green-200">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-lg font-bold text-gray-900 flex items-center">
+                        💰 Hizmet Fiyat Tanımları
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={handleAddPriceDefinition}
+                        className="flex items-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium transition-colors"
+                      >
+                        <Plus className="w-4 h-4 mr-2" />
+                        Yeni Fiyat Ekle
+                      </button>
                     </div>
-                  ))}
+
+                    {formData.servicePriceDefinitions.length === 0 && (
+                      <p className="text-sm text-gray-500 text-center py-4">
+                        Henüz fiyat tanımı eklenmedi. "Yeni Fiyat Ekle" butonuna tıklayarak başlayın.
+                      </p>
+                    )}
+
+                    <div className="space-y-4">
+                      {formData.servicePriceDefinitions.map((price, index) => (
+                        <div key={price.localId} className="bg-white p-4 rounded-lg border border-gray-200 relative">
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePriceDefinition(price.localId)}
+                            className="absolute top-2 right-2 text-gray-400 hover:text-red-600 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+
+                          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pr-8">
+                            <div>
+                              <label className="block text-xs font-medium text-gray-700 mb-1">
+                                Fiyat Listesi <span className="text-red-500">*</span>
+                              </label>
+                              <select
+                                value={price.priceListId || ''}
+                                onChange={(e) => handlePriceDefinitionChange(price.localId, 'priceListId', e.target.value)}
+                                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+                              >
+                                <option value="">Fiyat listesi seçiniz</option>
+                                {servicePriceLists.map((pl) => (
+                                  <option key={pl.servicePriceListId} value={pl.servicePriceListId}>
+                                    {pl.priceListCode} - {pl.priceListName}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-gray-700 mb-1">
+                                Fiyat <span className="text-red-500">*</span>
+                              </label>
+                              <input
+                                type="number"
+                                value={price.servicePrice}
+                                onChange={(e) => handlePriceDefinitionChange(price.localId, 'servicePrice', parseFloat(e.target.value) || 0)}
+                                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+                                placeholder="0.00"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-medium text-gray-700 mb-1">
+                                Para Birimi <span className="text-red-500">*</span>
+                              </label>
+                              <select
+                                value={price.currency}
+                                onChange={(e) => handlePriceDefinitionChange(price.localId, 'currency', e.target.value)}
+                                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+                              >
+                                <option value="TL">TL</option>
+                                <option value="USD">USD</option>
+                                <option value="EUR">EUR</option>
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-medium text-gray-700 mb-1">
+                                Fiyat Tipi <span className="text-red-500">*</span>
+                              </label>
+                              <select
+                                value={price.priceType}
+                                onChange={(e) => handlePriceDefinitionChange(price.localId, 'priceType', e.target.value)}
+                                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+                              >
+                                {priceTypes.length === 0 && <option value="">Fiyat tipi yükleniyor...</option>}
+                                {priceTypes.map(pt => (
+                                  <option key={pt.priceTypeId} value={pt.priceTypeId}>
+                                    {pt.priceTypeName}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  {/* Hizmet Adı ve Hizmet Kodu aynı kalacak */}
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-semibold text-gray-700 mb-3">
+                      {fieldConfigs['name'].label} <span className="text-red-500 ml-1">*</span>
+                    </label>
+                    {renderField('name')}
+                    {getFieldError('name') && (
+                      <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p className="text-sm text-red-600 flex items-center space-x-2">
+                          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                          <span>{getFieldError('name')}</span>
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-3">
+                      {fieldConfigs['code'].label} <span className="text-red-500 ml-1">*</span>
+                    </label>
+                    {renderField('code')}
+                    {getFieldError('code') && (
+                      <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p className="text-sm text-red-600 flex items-center space-x-2">
+                          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                          <span>{getFieldError('code')}</span>
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* KDV ve Birim yan yana (ilk KDV, sonra birim) */}
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-3">
+                      {fieldConfigs['taxRate'].label} <span className="text-red-500 ml-1">*</span>
+                    </label>
+                    {renderField('taxRate')}
+                    {getFieldError('taxRate') && (
+                      <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p className="text-sm text-red-600 flex items-center space-x-2">
+                          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                          <span>{getFieldError('taxRate')}</span>
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-3">
+                      {fieldConfigs['unit'].label} <span className="text-red-500 ml-1">*</span>
+                      <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full">Faturalandırma Birimi</span>
+                    </label>
+                    {renderField('unit')}
+                    {getFieldError('unit') && (
+                      <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p className="text-sm text-red-600 flex items-center space-x-2">
+                          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                          <span>{getFieldError('unit')}</span>
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Ana Grup devamediyor */}
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-semibold text-gray-700 mb-3">
+                      {fieldConfigs['mainGroupId'].label} <span className="text-red-500 ml-1">*</span>
+                      <span className="ml-2 text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full">Hizmet Kategorisi</span>
+                    </label>
+                    {renderField('mainGroupId')}
+                    {getFieldError('mainGroupId') && (
+                      <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p className="text-sm text-red-600 flex items-center space-x-2">
+                          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                          <span>{getFieldError('mainGroupId')}</span>
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Aktiflik (Durum) Alanı */}
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-3">
+                      {fieldConfigs['isActive'].label}
+                    </label>
+                    {renderField('isActive')}
+                    {getFieldError('isActive') && (
+                      <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p className="text-sm text-red-600 flex items-center space-x-2">
+                          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                          <span>{getFieldError('isActive')}</span>
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Section Navigation */}

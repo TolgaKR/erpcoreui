@@ -2,7 +2,7 @@ import { apiRequest } from './api';
 import { StockPriceDefRequestDto, StockPriceDefResponseDto } from '../types/stockPriceDef.ts';
 import { StockPriceListResponseDto } from '../types/stockPriceList.ts';
 
-const API_URL = '/stock/price-definitions';
+const API_URL = '/v1/stock/price-definitions';
 
 // Yeni bir fiyat tanımı oluşturur. (POST /api/v1/stock-price-defs)
 export const createStockPriceDef = (request: StockPriceDefRequestDto) => {

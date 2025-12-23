@@ -4,8 +4,6 @@ export interface Employee {
   companyName: string;
   branchId: string;
   branchName: string;
-  subMenuId?: string;
-  subMenuName?: string;
   employeeTypeId?: string;
   employeeTypeName?: string;
   employeeTypeCode?: string;
@@ -14,12 +12,15 @@ export interface Employee {
   employeeSurname: string;
   taxofficeNumber?: string;
   employeeSalary?: number;
+  email?: string; // Yeni eklendi
   isActive: boolean;
   createdUserCode: string;
   creationDate: string;
   updateUserCode: string;
   updateDate: string;
   fullName: string; // Computed field
+  subMenuId?: string; // Mevcut değildi, ekleniyor
+  subMenuName?: string; // Mevcut değildi, ekleniyor
 }
 
 export interface EmployeeRequestDto {
@@ -28,11 +29,12 @@ export interface EmployeeRequestDto {
   employeeSurname: string;
   taxofficeNumber?: string;
   employeeSalary?: number;
+  email?: string; // Yeni eklendi
   isActive: boolean;
   companyId: string;
   branchId: string;
-  subMenuId?: string;
   employeeTypeId?: string;
+  subMenuId?: string; // Optional subMenuId
 }
 
 export interface EmployeeResponseDto {
@@ -42,13 +44,13 @@ export interface EmployeeResponseDto {
   employeeSurname: string;
   taxofficeNumber?: string;
   employeeSalary?: number;
+  email?: string; // Yeni eklendi
+  userId?: string; // Yeni eklendi
   isActive: boolean;
   companyId: string;
   companyName: string;
   branchId: string;
   branchName: string;
-  subMenuId?: string;
-  subMenuName?: string;
   employeeTypeId?: string;
   employeeTypeName?: string;
   employeeTypeCode?: string;
@@ -57,7 +59,57 @@ export interface EmployeeResponseDto {
   updateUserCode: string;
   updateDate: string;
   fullName: string; // Computed field
+  subMenuId?: string; // Mevcut değildi, ekleniyor
+  subMenuName?: string; // Mevcut değildi, ekleniyor
+  // Sadece oluşturma anında backend'den gelebilecek ilk şifre (UI'da göstermek için)
+  initialPassword?: string;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

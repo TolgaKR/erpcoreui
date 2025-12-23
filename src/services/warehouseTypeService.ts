@@ -1,7 +1,7 @@
 import axiosInstance from '../config/axiosConfig';
 import { WarehouseTypeRequestDto, WarehouseTypeResponseDto } from '../types/warehouseType';
 
-const API_URL = '/api/warehouse-types';
+const API_URL = '/v1/warehouse-types';
 
 export const WarehouseTypeService = {
   getAllWarehouseTypesByCompany: async (companyId: string): Promise<WarehouseTypeResponseDto[]> => {
@@ -126,6 +126,51 @@ export const WarehouseTypeService = {
     }
   },
 };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

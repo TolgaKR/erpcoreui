@@ -3,10 +3,10 @@ import {
   AuthLoginRequestDto, 
   AuthLoginResponseDto, 
   AuthRegisterRequestDto, 
-  AuthRegisterResponseDto 
+  AuthRegisterResponseDto
 } from '../types/auth.ts';
 
-const API_URL = '/auth';
+const API_URL = '/v1/auth';
 
 // Kullanıcı kayıt işlemi. (POST /api/auth/register)
 export const register = (request: AuthRegisterRequestDto) => {
@@ -17,44 +17,58 @@ export const register = (request: AuthRegisterRequestDto) => {
 };
 
 // Kullanıcı giriş işlemi. (POST /api/auth/login)
-export const login = (request: AuthLoginRequestDto) => {
-  return apiRequestWithHeaders<AuthLoginResponseDto>(`${API_URL}/login`, {
+export const login = async (request: AuthLoginRequestDto): Promise<AuthLoginResponseDto> => {
+  const response = await apiRequestWithHeaders<AuthLoginResponseDto>(`${API_URL}/login`, {
     method: 'POST',
     body: JSON.stringify(request),
   });
+
+  if (response.ok && response.data) {
+    const loginData = response.data;
+    setToken(loginData.token);
+    // AuthContext zaten localStorage'dan okuyup user'ı oluşturuyor,
+    // burada sadece temel bilgileri saklıyoruz; authorizedMenuCodes'u da ekleyelim.
+    setUser({
+      id: loginData.userId,
+      username: loginData.username,
+      companyId: loginData.companyId,
+      branchId: loginData.branchId,
+      authorizedMenuCodes: loginData.authorizedMenuCodes,
+    } as any);
+    return loginData;
+  }
+  
+  throw new Error(response.ok ? 'Login failed' : (response.message || 'Login failed'));
 };
 
 // Kullanıcı çıkış işlemi (token'ı temizle)
 export const logout = () => {
-  // Theme'i koru, diğer herşeyi temizle
-  const theme = localStorage.getItem('theme');
-  localStorage.clear();
-  if (theme) {
-    localStorage.setItem('theme', theme);
-  }
+  // Token'ı localStorage'dan temizle
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
   
   // Sayfayı yenile veya login sayfasına yönlendir
   window.location.href = '/login';
 };
 
-// Token'ı localStorage'dan al (AuthContext ile tutarlı olması için authToken anahtarı kullan)
+// Token'ı localStorage'dan al
 export const getToken = (): string | null => {
-  return localStorage.getItem('authToken');
+  return localStorage.getItem('token');
 };
 
-// Token'ı localStorage'a kaydet (AuthContext ile tutarlı olması için authToken anahtarı kullan)
+// Token'ı localStorage'a kaydet
 export const setToken = (token: string): void => {
-  localStorage.setItem('authToken', token);
+  localStorage.setItem('token', token);
 };
 
 // Kullanıcı bilgilerini localStorage'dan al
-export const getUser = (): any | null => {
+export const getUser = (): { id: string; username: string; companyId: string; branchId: string; authorizedMenuCodes?: string[]; role?: 'ADMIN' | 'USER'; } | null => {
   const userStr = localStorage.getItem('user');
   return userStr ? JSON.parse(userStr) : null;
 };
 
 // Kullanıcı bilgilerini localStorage'a kaydet
-export const setUser = (user: any): void => {
+export const setUser = (user: { id: string; username: string; companyId: string; branchId: string; authorizedMenuCodes?: string[]; role?: 'ADMIN' | 'USER'; }): void => {
   localStorage.setItem('user', JSON.stringify(user));
 };
 

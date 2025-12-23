@@ -14,21 +14,24 @@ import { BarcodeCardResponseDto, BarcodeCardRequestDto } from '../../types/barco
 import { BarcodeTypeResponseDto } from '../../types/barcodetype';
 import { UnitResponseDto } from '../../types/unit';
 import type { User } from '../../types/auth';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 import { useMenu } from '../../context/MenuContext';
 import { getAllSubMenus } from '../../services/subMenuService';
 import { getAllBarcodeTypes } from '../../services/barcodeTypeService';
 import { getAllUnits } from '../../services/unitService';
+import { getStockCardByCode } from '../../services/stockService';
 
 // TypeScript interface matching your Java DTO
 interface StockBarcodeResponse {
   id: string;
+  stockCardId: string;
   menuId: string;
   mainMenuId: string;
   createdUserId: string;
   createdAt: string;
   barcodeCode: string;
   stockCode: string;
+  stockName?: string;
   barcodeType: string;
   barcodeUnit: string;
   isMasterBarcode: boolean;
@@ -46,12 +49,14 @@ interface FormErrors {
 function mapBarcodeDtoToStockBarcode(res: BarcodeCardResponseDto): StockBarcodeResponse {
   return {
     id: res.barcodeId,
+    stockCardId: res.stockCardId,
     menuId: res.subMenuName || '', // İsim kullan
     mainMenuId: '', // API'de yoksa boş bırak
     createdUserId: res.createdUserId,
     createdAt: res.creationDate,
     barcodeCode: res.barcodeValue,
-    stockCode: res.stockCardName || res.barcodeStockCode, // İsim varsa kullan, yoksa kod
+    stockCode: res.stockCardCode || res.barcodeStockCode || '', // edit için kod lazım
+    stockName: res.stockCardName,
     barcodeType: res.barcodeTypeName || res.barcodeTypeId, // İsim varsa kullan, yoksa ID
     barcodeUnit: res.unitName || res.unitId, // İsim varsa kullan, yoksa ID
     isMasterBarcode: res.barcodeMaster,
@@ -61,10 +66,11 @@ function mapBarcodeDtoToStockBarcode(res: BarcodeCardResponseDto): StockBarcodeR
 }
 
 // Mapping function: StockBarcodeFormData -> BarcodeCardRequestDto
-function mapFormDataToBarcodeDto(form: ModalFormData, user: User | null, subMenuId: string | null, stockCardId: string): BarcodeCardRequestDto {
+type BarcodeFormState = ModalFormData & { stockCardId?: string };
+
+function mapFormDataToBarcodeDto(form: BarcodeFormState, user: User | null, subMenuId: string | null, stockCardId: string): BarcodeCardRequestDto {
   return {
     barcodeValue: form.barcodeCode,
-    barcodeStockCode: form.stockCode,
     barcodeMaster: form.isMasterBarcode,
     barcodeOrder: 1,
     isActive: true,
@@ -111,7 +117,7 @@ const StockBarcodeManagement: React.FC = () => {
     barcodeUnit: '', // API'den gelecek
     isMasterBarcode: false,
   };
-  const [formData, setFormData] = useState<ModalFormData>(initialFormData);
+  const [formData, setFormData] = useState<BarcodeFormState>(initialFormData);
 
 
 
@@ -154,7 +160,7 @@ const StockBarcodeManagement: React.FC = () => {
       setIsLoading(true);
       try {
       console.log('🔄 Tüm barkodlar çekiliyor...');
-      const result = await getAllBarcodeCards();
+      const result = await getAllBarcodeCards(user?.companyId);
       
       if (result.ok) {
         console.log('✅ Barkodlar başarıyla alındı:', result.data.length, 'adet');
@@ -168,7 +174,7 @@ const StockBarcodeManagement: React.FC = () => {
         });
         
         if (result.status === 0) {
-          showNotification('error', 'Backend sunucusuna bağlanılamıyor. http://localhost:8082 çalışıyor mu?');
+          showNotification('error', 'Backend sunucusuna bağlanılamıyor. API erişimi yok.');
         } else {
           showNotification('error', result.message || 'Barkodlar yüklenemedi');
         }
@@ -179,7 +185,7 @@ const StockBarcodeManagement: React.FC = () => {
       } finally {
         setIsLoading(false);
     }
-  }, []);
+  }, [user?.companyId]);
 
   // Barkod türlerini çek
   useEffect(() => {
@@ -240,12 +246,13 @@ const StockBarcodeManagement: React.FC = () => {
       setFormData({
         barcodeCode: '',
         stockCode: '', // Kullanıcı girecek
-        barcodeType: '', // API'den gelecek
-        barcodeUnit: '', // API'den gelecek
+        barcodeType: barcodeTypes.length > 0 ? barcodeTypes[0].barcodeTypeId : '',
+        barcodeUnit: units.length > 0 ? units[0].unitId : '',
         isMasterBarcode: false,
+        stockCardId: undefined,
       });
     }
-  }, [isModalOpen, user]);
+  }, [isModalOpen, user, barcodeTypes, units]);
 
   const totalPages = Math.ceil(filteredBarcodes.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -340,11 +347,22 @@ const StockBarcodeManagement: React.FC = () => {
         // stockCode artık formData'dan geliyor
       };
 
-      const dto = mapFormDataToBarcodeDto(cleanedData, user, barcodeCardSubMenuId, formData.stockCode);
+      // stockCode -> stockCardId resolve (UUID lazım)
+      let resolvedStockCardId = cleanedData.stockCardId;
+      if (!resolvedStockCardId) {
+        const stockRes = await getStockCardByCode(cleanedData.stockCode, user?.companyId);
+        if (!stockRes.ok || !stockRes.data) {
+          showNotification('error', stockRes.message || 'Stok kodu bulunamadı. Lütfen geçerli bir stok kodu girin.');
+          return;
+        }
+        resolvedStockCardId = stockRes.data.stockId;
+      }
+
+      const dto = mapFormDataToBarcodeDto(cleanedData, user, barcodeCardSubMenuId, resolvedStockCardId);
       console.log('📦 Backend\'e gönderilecek DTO:', dto);
       
       if (editingBarcode) {
-        const result = await updateBarcodeCard(editingBarcode.id, dto);
+        const result = await updateBarcodeCard(editingBarcode.id, dto, user?.companyId, user?.id);
         if (result.ok) {
           const mapped = mapBarcodeDtoToStockBarcode(result.data);
           setBarcodes(prev => prev.map(b => b.id === editingBarcode.id ? mapped : b));
@@ -354,7 +372,7 @@ const StockBarcodeManagement: React.FC = () => {
         }
       } else {
         console.log('➕ Yeni barkod ekleme işlemi başlatılıyor...');
-        const result = await createBarcodeCard(dto);
+        const result = await createBarcodeCard(dto, user?.companyId, user?.id);
         console.log('📥 API Response:', result);
         
         if (result.ok) {
@@ -386,6 +404,7 @@ const StockBarcodeManagement: React.FC = () => {
       barcodeType: barcode.barcodeType,
       barcodeUnit: barcode.barcodeUnit,
       isMasterBarcode: barcode.isMasterBarcode,
+      stockCardId: barcode.stockCardId,
     });
     setFormErrors({});
     setIsModalOpen(true);
@@ -439,6 +458,7 @@ const StockBarcodeManagement: React.FC = () => {
       barcodeType: 'EAN13',
       barcodeUnit: 'ADET',
       isMasterBarcode: false,
+      stockCardId: undefined,
     });
     setFormErrors({});
     setEditingBarcode(null);

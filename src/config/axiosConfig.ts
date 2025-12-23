@@ -1,38 +1,38 @@
 import axios from 'axios';
 
 // Axios instance oluştur
+// Dev: local backend -> http://localhost:8082/api
+// Prod: vercel/nginx rewrite ile -> /api
 const axiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8082',
+  baseURL: import.meta.env.DEV ? 'http://localhost:8082/api' : '/api',
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Request interceptor - Her istekte token, companyId ve branchId ekle
+// Request interceptor - Her istekte token ekle
 axiosInstance.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('authToken');
-    const userStr = localStorage.getItem('user');
-    
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    
-    // CompanyId ve BranchId'yi header'a ekle (güvenlik için)
-    if (userStr) {
+
+    // Backend bazı endpointlerde audit için userId header'ı bekliyor (örn: /api/v1/sales-offers)
+    // user localStorage'da JSON olarak tutuluyor.
+    const storedUser = localStorage.getItem('user');
+    if (storedUser && config.headers) {
       try {
-        const user = JSON.parse(userStr);
-        if (user.companyId && config.headers) {
-          config.headers['X-Company-Id'] = user.companyId;
+        const parsed = JSON.parse(storedUser) as { userId?: string; id?: string };
+        const userId = parsed.userId || parsed.id;
+        if (userId) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (config.headers as any).userId = userId;
         }
-        if (user.branchId && config.headers) {
-          config.headers['X-Branch-Id'] = user.branchId;
-        }
-      } catch (e) {
-        console.warn('User parse error:', e);
+      } catch {
+        // ignore parse errors
       }
     }
-    
     console.log('🔵 Axios Request:', {
       method: config.method?.toUpperCase(),
       url: config.url,
@@ -87,8 +87,6 @@ axiosInstance.interceptors.response.use(
 );
 
 export default axiosInstance;
-
-
 
 
 

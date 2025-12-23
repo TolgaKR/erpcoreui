@@ -37,6 +37,8 @@ export interface CostCardRequestDto {
 
 export interface CostCardResponseDto {
   costId: string;
+  id?: string; // Alias for costId
+  costCardId?: string; // Alternative ID field
   costCode: string;
   costName: string;
   costPrice?: number;
@@ -57,6 +59,52 @@ export interface CostCardResponseDto {
   updatedUserCode: string;
   updateDate: string;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

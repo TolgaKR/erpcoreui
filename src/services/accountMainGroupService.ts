@@ -1,7 +1,7 @@
 import axiosInstance from '../config/axiosConfig';
 import { AccountMainGroupRequestDto, AccountMainGroupResponseDto } from '../types/accountMainGroup';
 
-const API_URL = '/api/account-main-groups';
+const API_URL = '/v1/account-main-groups';
 
 export const AccountMainGroupService = {
   // Belirli bir şirkete ait tüm ana hesap grup kartlarını getirir.

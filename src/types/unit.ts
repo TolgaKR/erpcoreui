@@ -8,6 +8,7 @@ export interface UnitRequestDto {
 
 export interface UnitResponseDto {
   unitId: string;
+  id?: string; // Alias for unitId
   unitCode: string;
   unitName: string;
   unitUniversalName?: string;

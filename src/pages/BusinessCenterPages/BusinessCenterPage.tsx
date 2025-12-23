@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Plus, Search, Filter, Edit, Trash2, Building2, Hash, Download, AlertCircle, CheckCircle, Users, X, User, Calendar
+  Plus, Search, Filter, Edit, Trash2, Download, AlertCircle, CheckCircle, X, Package
 } from 'lucide-react';
 import BusinessCenterModal from '../../modals/businessCenter/BusinessCenterModal';
 import { BusinessCenterResponseDto, BusinessCenterRequestDto } from '../../types/businessCenter';
 import { BusinessCenterService } from '../../services/businessCenterService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -14,8 +14,6 @@ interface FormErrors {
 interface Filters {
   search: string;
   status: string;
-  branchId: string;
-  companyId: string;
 }
 
 interface Notification {
@@ -66,9 +64,7 @@ const BusinessCenterPage: React.FC = () => {
 
   const [filters, setFilters] = useState<Filters>({
     search: '',
-    status: '',
-    branchId: '',
-    companyId: ''
+    status: ''
   });
 
   const showNotification = useCallback((type: 'success' | 'error', message: string) => {
@@ -107,10 +103,8 @@ const BusinessCenterPage: React.FC = () => {
       const matchesStatus = !filters.status ||
         (filters.status === 'ACTIVE' && center.isActive) ||
         (filters.status === 'INACTIVE' && !center.isActive);
-      const matchesBranch = !filters.branchId || center.branchId === filters.branchId;
-      const matchesCompany = !filters.companyId || center.companyId === filters.companyId;
 
-      return matchesSearch && matchesStatus && matchesBranch && matchesCompany;
+      return matchesSearch && matchesStatus;
     });
 
     setFilteredCenters(filtered);
@@ -265,11 +259,11 @@ const BusinessCenterPage: React.FC = () => {
         </div>
 
         {/* Statistics Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-6 gap-3 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
           <div className="bg-white rounded border p-3">
             <div className="flex items-center">
               <div className="p-1.5 bg-slate-100 rounded mr-3">
-                <Building2 className="w-4 h-4 text-slate-600" />
+                <Package className="w-4 h-4 text-slate-600" />
               </div>
               <div>
                 <p className="text-xs text-gray-600">Toplam</p>
@@ -303,95 +297,30 @@ const BusinessCenterPage: React.FC = () => {
               </div>
             </div>
           </div>
-          <div className="bg-white rounded border p-3">
-            <div className="flex items-center">
-              <div className="p-1.5 bg-blue-100 rounded mr-3">
-                <Building2 className="w-4 h-4 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-600">Şirket</p>
-                <p className="text-lg font-semibold text-gray-900">
-                  {new Set(businessCenters.map(c => c.companyId)).size}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-white rounded border p-3">
-            <div className="flex items-center">
-              <div className="p-1.5 bg-purple-100 rounded mr-3">
-                <Users className="w-4 h-4 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-600">Şube</p>
-                <p className="text-lg font-semibold text-gray-900">
-                  {new Set(businessCenters.map(c => c.branchId)).size}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-white rounded border p-3">
-            <div className="flex items-center">
-              <div className="p-1.5 bg-slate-100 rounded mr-3">
-                <Hash className="w-4 h-4 text-slate-600" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-600">Alt Menü</p>
-                <p className="text-lg font-semibold text-gray-900">
-                  {new Set(businessCenters.map(c => c.subMenuId)).size}
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* Filters */}
         <div className="bg-white rounded border p-4 mb-4">
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
             <div className="relative">
-              <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400 w-3 h-3" />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               <input
                 type="text"
                 placeholder="İş Merkezi ara..."
                 value={filters.search}
                 onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
-                className="pl-7 w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
+                className="w-full pl-10 pr-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
               />
             </div>
             <select
-              value={filters.branchId}
-              onChange={(e) => setFilters(prev => ({ ...prev, branchId: e.target.value }))}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
-            >
-              <option value="">Tüm Şubeler</option>
-              {/* TODO: Fetch branches dynamically */}
-              {Array.from(new Set(businessCenters.map(c => c.branchId))).map(id => (
-                <option key={id} value={id}>Şube {id}</option>
-              ))}
-            </select>
-            <select
-              value={filters.companyId}
-              onChange={(e) => setFilters(prev => ({ ...prev, companyId: e.target.value }))}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
-            >
-              <option value="">Tüm Şirketler</option>
-              {/* TODO: Fetch companies dynamically */}
-              {Array.from(new Set(businessCenters.map(c => c.companyId))).map(id => (
-                <option key={id} value={id}>Şirket {id}</option>
-              ))}
-            </select>
-            <select
               value={filters.status}
               onChange={(e) => setFilters(prev => ({ ...prev, status: e.target.value }))}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
+              className="px-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
             >
               <option value="">Tüm Durumlar</option>
               <option value="ACTIVE">Aktif</option>
               <option value="INACTIVE">Pasif</option>
             </select>
-            <div className="text-xs text-gray-600 flex items-center">
-              <Filter className="w-3 h-3 mr-1" />
-              {filteredCenters.length} kayıt
-            </div>
           </div>
         </div>
 
@@ -404,7 +333,7 @@ const BusinessCenterPage: React.FC = () => {
         ) : filteredCenters.length === 0 ? (
           <div className="bg-white rounded-lg border p-12 text-center shadow-sm">
             <div className="text-gray-400 mb-4">
-              <Building2 className="w-16 h-16 mx-auto" />
+              <Package className="w-16 h-16 mx-auto" />
             </div>
             <h3 className="text-lg font-medium text-gray-900 mb-2">İş merkezi bulunamadı</h3>
             <p className="text-gray-600 mb-6">
@@ -427,15 +356,10 @@ const BusinessCenterPage: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mb-4">
               {currentItems.map((center) => (
                 <div key={center.businessCenterId} className="bg-white rounded border hover:shadow-sm transition-shadow p-3">
-                  <div className="flex justify-between items-start mb-3">
-                    <div className="flex items-center">
-                      <div className="p-1 bg-slate-100 rounded border border-slate-200 mr-2">
-                        <Building2 className="w-3 h-3" />
-                      </div>
-                      <span className={`px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(center.isActive)}`}>
-                        {center.businessCenterCode}
-                      </span>
-                    </div>
+                  <div className="flex justify-between items-start mb-2">
+                    <span className="px-2 py-0.5 rounded text-xs font-medium border bg-slate-100 text-slate-700 border-slate-200">
+                      İş Merkezi
+                    </span>
                     <div className="flex space-x-1">
                       <button
                         onClick={() => handleEdit(center)}
@@ -453,40 +377,21 @@ const BusinessCenterPage: React.FC = () => {
                       </button>
                     </div>
                   </div>
-
-                  <div className="mb-3">
-                    <p className="text-xs text-gray-500 font-mono mb-1">{center.businessCenterCode}</p>
-                    <h3 className="font-medium text-gray-900 text-sm leading-tight">{center.businessCenterName}</h3>
-                    {center.subMenuName && (
-                      <p className="text-xs text-gray-600 mt-1 leading-relaxed">Alt Menü: {center.subMenuName}</p>
-                    )}
+                  
+                  <div className="space-y-1.5 mb-2">
+                    <div className="text-xs text-gray-500">
+                      <span className="font-medium text-gray-700">İş Merkezi Kodu:</span> {center.businessCenterCode || 'N/A'}
+                    </div>
+                    <h3 className="font-medium text-gray-900 text-sm">{center.businessCenterName || 'İsimsiz'}</h3>
                   </div>
 
-                  <div className="space-y-1 mb-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-gray-600">Durum:</span>
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${
-                        center.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-red-100 text-red-700 border-red-200'
-                      }`}>
-                        {center.isActive ? 'Aktif' : 'Pasif'}
-                      </span>
-                    </div>
-                    <div className="flex items-center text-xs text-gray-600">
-                      <Building2 className="w-3 h-3 mr-1" />
-                      <span>Şube: {center.branchName} ({center.branchId})</span>
-                    </div>
-                    <div className="flex items-center text-xs text-gray-600">
-                      <Hash className="w-3 h-3 mr-1" />
-                      <span>Şirket: {center.companyName} ({center.companyId})</span>
-                    </div>
-                    <div className="flex items-center text-xs text-gray-600">
-                      <User className="w-3 h-3 mr-1" />
-                      <span>Oluşturan: {center.createdUserCode}</span>
-                    </div>
-                  </div>
-
-                  <div className="text-xs text-gray-500 border-t pt-2">
-                    <p>{formatDate(center.creationDate)}</p>
+                  <div className="flex items-center justify-between border-t pt-2">
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(center.isActive)}`}>
+                      {center.isActive ? 'Aktif' : 'Pasif'}
+                    </span>
+                    <span className="text-xs text-gray-500">
+                      {formatDate(center.creationDate)}
+                    </span>
                   </div>
                 </div>
               ))}

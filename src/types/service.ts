@@ -10,9 +10,12 @@ export interface ServicePriceListRequestDto {
 }
 
 export interface ServicePriceDefinitionRequestDto {
-  companyId: string;
-  branchId: string;
-  serviceId: string;
+  // create service-card sırasında backend bu alanları kendisi set edebiliyor
+  companyId?: string;
+  branchId?: string;
+  serviceId?: string;
+  // fiyat listesi seçimi (UI'da dropdown olacak)
+  priceListId?: string;
   servicePrice: number;
   currency: string;
   priceType: string;
@@ -49,6 +52,30 @@ export interface ServicePriceDefinitionResponseDto {
   currency: string;
   priceType: string;
   creationDate: string;
+  updateDate: string;
+}
+
+// Price Type DTOs
+export interface PriceTypeRequestDto {
+  priceTypeCode: string;
+  priceTypeName: string;
+  isActive: boolean;
+  companyId: string;
+  branchId: string;
+}
+
+export interface PriceTypeResponseDto {
+  priceTypeId: string;
+  priceTypeCode: string;
+  priceTypeName: string;
+  isActive: boolean;
+  companyId: string;
+  companyName: string;
+  branchId: string;
+  branchName: string;
+  createdUserId: string;
+  creationDate: string;
+  updatedUserId: string;
   updateDate: string;
 }
 

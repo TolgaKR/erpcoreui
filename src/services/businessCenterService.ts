@@ -1,7 +1,7 @@
 import axiosInstance from '../config/axiosConfig';
 import { BusinessCenterRequestDto, BusinessCenterResponseDto } from '../types/businessCenter';
 
-const API_URL = '/api/business-centers';
+const API_URL = '/v1/business-centers';
 
 export const BusinessCenterService = {
   // Belirli bir şirkete ait tüm iş merkezi kartlarını getirir.

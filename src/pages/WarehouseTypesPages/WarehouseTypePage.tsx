@@ -5,7 +5,7 @@ import {
 import WarehouseTypeModal from '../../modals/warehouseType/WarehouseTypeModal';
 import { WarehouseTypeResponseDto, WarehouseTypeRequestDto } from '../../types/warehouseType';
 import { WarehouseTypeService } from '../../services/warehouseTypeService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -471,11 +471,11 @@ const WarehouseTypePage: React.FC = () => {
                     </div>
                     <div className="flex items-center text-xs text-gray-600">
                       <Building2 className="w-3 h-3 mr-1" />
-                      <span>Şube: {warehouseType.branchName} ({warehouseType.branchId})</span>
+                      <span>Şube: {warehouseType.branchName}</span>
                     </div>
                     <div className="flex items-center text-xs text-gray-600">
                       <Hash className="w-3 h-3 mr-1" />
-                      <span>Şirket: {warehouseType.companyName} ({warehouseType.companyId})</span>
+                      <span>Şirket: {warehouseType.companyName}</span>
                     </div>
                     <div className="flex items-center text-xs text-gray-600">
                       <User className="w-3 h-3 mr-1" />
@@ -544,11 +544,11 @@ const WarehouseTypePage: React.FC = () => {
                           <div className="text-xs text-gray-900">
                             <div className="flex items-center mb-1">
                               <Building2 className="w-3 h-3 mr-1 text-gray-400" />
-                              Şube: {warehouseType.branchName} ({warehouseType.branchId})
+                              Şube: {warehouseType.branchName}
                             </div>
                             <div className="flex items-center">
                               <Hash className="w-3 h-3 mr-1 text-gray-400" />
-                              Şirket: {warehouseType.companyName} ({warehouseType.companyId})
+                              Şirket: {warehouseType.companyName}
                             </div>
                           </div>
                         </td>

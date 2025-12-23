@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
-  Plus, Search, Filter, Edit, Trash2, Package,
-  Building2, Calculator, Download, AlertCircle, CheckCircle, 
-  X, Save, Users, TrendingUp, History, Barcode, DollarSign, RefreshCw
+  Plus, Search, Edit, Trash2, Package,
+  Calculator, Download, AlertCircle, CheckCircle, 
+  X, Save, Users, History, Barcode, DollarSign
 } from 'lucide-react';
 import { getAllStockCards, createStockCard, updateStockCard, deleteStockCard } from '../../services/stockService';
 import { getAllUnits } from '../../services/unitService';
@@ -24,7 +24,7 @@ import { StockCategoryResponseDto } from '../../types/stockCategory';
 import { StockMainGroupResponseDto } from '../../types/stockMainGroup';
 import { StockSubMainGroupResponseDto } from '../../types/stockSubMainGroup';
 import { StockPriceListResponseDto } from '../../types/stockPriceList';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 import { useSidebar } from '../../context/useSidebar';
 import { getAllSubMenus } from '../../services/subMenuService';
 import { useMenu } from '../../context/MenuContext';
@@ -39,8 +39,6 @@ const StockList: React.FC = () => {
   const [filteredStocks, setFilteredStocks] = useState<StockCardResponseDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedType, setSelectedType] = useState('');
-  const [selectedUnit, setSelectedUnit] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingStock, setEditingStock] = useState<StockCardResponseDto | null>(null);
@@ -115,16 +113,8 @@ const StockList: React.FC = () => {
         })));
         showNotification('success', `${result.data.length} stok kartı yüklendi`);
       } else {
-        console.error('❌ Stok kartları alınamadı:', {
-          status: result.status,
-          message: result.message
-        });
-        
-        if (result.status === 0) {
-          showNotification('error', 'Backend sunucusuna bağlanılamıyor. http://localhost:8082 çalışıyor mu?');
-        } else {
-          showNotification('error', result.message || 'Stok kartları yüklenemedi');
-        }
+        console.error('❌ Stok kartları alınamadı:', result);
+        showNotification('error', 'Stok kartları yüklenemedi');
       }
     } catch (error) {
       console.error('💥 Stok kartları fetch hatası:', error);
@@ -145,8 +135,6 @@ const StockList: React.FC = () => {
         (stock.stockName.toLowerCase().includes(searchTerm.toLowerCase()) ||
          stock.stockCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
          (stock.barcodes && stock.barcodes.some((b) => (b.barcodeValue || '').toLowerCase().includes(searchTerm.toLowerCase())))) &&
-        (selectedType === '' || stock.stockTypeId === selectedType) &&
-        (selectedUnit === '' || stock.unitId === selectedUnit) &&
         (selectedStatus === '' || 
          (selectedStatus === 'ACTIVE' && stock.isActive) ||
          (selectedStatus === 'INACTIVE' && !stock.isActive))
@@ -154,7 +142,7 @@ const StockList: React.FC = () => {
     });
     setFilteredStocks(filtered);
     setCurrentPage(1);
-  }, [searchTerm, selectedType, selectedUnit, selectedStatus, stocks]);
+  }, [searchTerm, selectedStatus, stocks]);
 
   useEffect(() => {
     const fetchUnits = async () => {
@@ -270,11 +258,8 @@ const StockList: React.FC = () => {
             showNotification('success', `${result.data.length} fiyat listesi yüklendi`);
           }
         } else {
-          console.error('❌ StockPriceLists API hatası:', {
-            status: result.status,
-            message: result.message || 'Bilinmeyen Hata' // Hata mesajı yoksa varsayılan değer
-          });
-          showNotification('error', result.message || 'Fiyat listeleri yüklenemedi');
+          console.error('❌ StockPriceLists API hatası:', result);
+          showNotification('error', 'Fiyat listeleri yüklenemedi');
         }
       } catch (error) {
         console.error('💥 Fiyat listeleri fetch hatası:', error);
@@ -365,10 +350,7 @@ const StockList: React.FC = () => {
           }));
         }
       } else {
-        console.error('❌ Alt ana gruplar alınamadı:', {
-          status: result.status,
-          message: result.message
-        });
+        console.error('❌ Alt ana gruplar alınamadı:', result);
         setSubMainGroups([]);
         setFormData(prev => ({
           ...prev,
@@ -429,6 +411,11 @@ const StockList: React.FC = () => {
           }
         }
       });
+
+      // Barkod varsa en az 1 ana barkod seçilmeli
+      if (!formData.barcodes.some((b: BarcodeCardRequestDto) => b.barcodeMaster)) {
+        errors.barcode_master = 'Lütfen barkodlardan birini Ana Barkod olarak seçin';
+      }
     }
 
     if (formData.priceDefinitions && formData.priceDefinitions.length > 0) {
@@ -502,7 +489,7 @@ const StockList: React.FC = () => {
       case 'PRODUCT': return <Package className="w-3 h-3" />;
       case 'MATERIAL': return <Package className="w-3 h-3" />;
       case 'SERVICE': return <Users className="w-3 h-3" />;
-      case 'SEMI_PRODUCT': return <TrendingUp className="w-3 h-3" />;
+      case 'SEMI_PRODUCT': return <Package className="w-3 h-3" />;
       default: return <Package className="w-3 h-3" />;
     }
   }, []);
@@ -537,7 +524,7 @@ const StockList: React.FC = () => {
         barcodeValue: '', 
         barcodeTypeId: defaultBarcodeTypeId, 
         isDefault: (prev.barcodes || []).length === 0, // İlk barkod default olsun
-        barcodeMaster: false,
+        barcodeMaster: (prev.barcodes || []).length === 0, // ilk barkod master olsun
         barcodeOrder: 1,
         isActive: true,
         companyId: user?.companyId || '',
@@ -551,10 +538,26 @@ const StockList: React.FC = () => {
   };
 
   const updateBarcode = (index: number, field: keyof BarcodeCardRequestDto, value: string | boolean) => {
-    setFormData(prev => ({
-      ...prev,
-      barcodes: (prev.barcodes || []).map((b: BarcodeCardRequestDto, i: number) => i === index ? { ...b, [field]: value } : b)
-    }));
+    setFormData(prev => {
+      const current = (prev.barcodes || []);
+      if (field === 'barcodeMaster') {
+        if (value === true) {
+          // tek bir master
+          return {
+            ...prev,
+            barcodes: current.map((b, i) => ({ ...b, barcodeMaster: i === index }))
+          };
+        }
+        // son master'ı kapatmaya izin verme
+        const next = current.map((b, i) => i === index ? { ...b, barcodeMaster: false } : b);
+        const hasAnyMaster = next.some(b => b.barcodeMaster);
+        return { ...prev, barcodes: hasAnyMaster ? next : current };
+      }
+      return {
+        ...prev,
+        barcodes: current.map((b, i) => i === index ? { ...b, [field]: value } : b)
+      };
+    });
   };
 
   const addPrice = (e: React.MouseEvent) => {
@@ -674,7 +677,8 @@ const StockList: React.FC = () => {
           } : s));
           showNotification('success', 'Stok kartı güncellendi');
         } else {
-          showNotification('error', result.message || 'Güncelleme başarısız');
+          console.error('❌ Güncelleme hatası:', result);
+          showNotification('error', 'Güncelleme başarısız');
         }
       } else {
         // PriceLists yüklenmemiş uyarısı (kayıt yapılabilir ama priceListId null olur)
@@ -781,9 +785,7 @@ const StockList: React.FC = () => {
           }
         } else {
           console.error('❌ Backend hatası DETAY:', JSON.stringify(result, null, 2));
-          console.error('❌ Backend hata mesajı:', result.message);
-          console.error('❌ Backend hata status:', result.status);
-          showNotification('error', result.message || 'Oluşturma başarısız');
+          showNotification('error', 'Oluşturma başarısız');
         }
       }
       
@@ -853,17 +855,8 @@ const StockList: React.FC = () => {
           showNotification('success', `"${stockExists.stockName}" stok kartı silindi`);
         } else {
           // Backend hatası
-          if (result.status === 404 || result.message?.includes('bulunamadı')) {
-            // 404 hatası - stok kartı zaten silinmiş
-            showNotification('error', 'Bu stok kartı zaten silinmiş');
-            // Frontend listesinden kaldır
-            setStocks(prev => prev.filter(s => s.stockId !== id));
-          } else if (result.status === 500) {
-            // 500 hatası - backend sorunu
-            showNotification('error', 'Sunucu hatası: ' + (result.message || 'Silme işlemi başarısız'));
-          } else {
-            showNotification('error', result.message || 'Silme işlemi başarısız');
-          }
+          console.error('❌ Silme işlemi hatası:', result);
+          showNotification('error', 'Silme işlemi başarısız');
         }
       } catch (error) {
         console.error('Delete API hatası:', error);
@@ -992,15 +985,6 @@ const StockList: React.FC = () => {
                 </button>
               </div>
               <button
-                onClick={fetchStockCards}
-                disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
-                title="Listeyi yenile"
-              >
-                <RefreshCw className={`w-3 h-3 mr-1 ${isLoading ? 'animate-spin' : ''}`} />
-                Yenile
-              </button>
-              <button
                 onClick={exportData}
                 disabled={isLoading}
                 className="inline-flex items-center px-3 py-1.5 border rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
@@ -1014,14 +998,14 @@ const StockList: React.FC = () => {
                 className="inline-flex items-center px-3 py-1.5 border-transparent rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
               >
                 <Plus className="w-3 h-3 mr-1" />
-                Yeni Stok
+                Yeni Stok Ekle
               </button>
             </div>
           </div>
         </div>
 
         {/* Statistics Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
           <div className="bg-white rounded border p-3">
             <div className="flex items-center">
               <div className="p-1.5 bg-slate-100 rounded mr-3">
@@ -1036,7 +1020,7 @@ const StockList: React.FC = () => {
           <div className="bg-white rounded border p-3">
             <div className="flex items-center">
               <div className="p-1.5 bg-emerald-100 rounded mr-3">
-                <TrendingUp className="w-4 h-4 text-emerald-600" />
+                <CheckCircle className="w-4 h-4 text-emerald-600" />
               </div>
               <div>
                 <p className="text-xs text-gray-600">Aktif</p>
@@ -1059,84 +1043,30 @@ const StockList: React.FC = () => {
               </div>
             </div>
           </div>
-          <div className="bg-white rounded border p-3">
-            <div className="flex items-center">
-              <div className="p-1.5 bg-slate-100 rounded mr-3">
-                <Building2 className="w-4 h-4 text-slate-600" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-600">Şube</p>
-                <p className="text-lg font-semibold text-gray-900">
-                  {new Set(stocks.map(s => s.branchId)).size}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-white rounded border p-3">
-            <div className="flex items-center">
-              <div className="p-1.5 bg-slate-100 rounded mr-3">
-                <Calculator className="w-4 h-4 text-slate-600" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-600">Tip</p>
-                <p className="text-lg font-semibold text-gray-900">
-                  {new Set(stocks.map(s => s.stockTypeId)).size}
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* Filters */}
         <div className="bg-white rounded border p-4 mb-4">
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
             <div className="relative">
-              <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400 w-3 h-3" />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               <input
                 type="text"
                 placeholder="Stok ara..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-7 w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
+                className="w-full pl-10 pr-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
               />
             </div>
             <select
-              value={selectedType}
-              onChange={(e) => setSelectedType(e.target.value)}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
-            >
-              <option value="">Tüm Tipler</option>
-              {stockTypes.map(type => (
-                <option key={type.stockTypeId} value={type.stockTypeId}>
-                  {type.stockTypeName}
-                </option>
-              ))}
-            </select>
-            <select
-              value={selectedUnit}
-              onChange={(e) => setSelectedUnit(e.target.value)}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
-            >
-              <option value="">Tüm Birimler</option>
-              {units.map(unit => (
-                <option key={unit.unitId} value={unit.unitId}>
-                  {unit.unitName}
-                </option>
-              ))}
-            </select>
-            <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
+              className="px-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
             >
               <option value="">Tüm Durumlar</option>
               <option value="ACTIVE">Aktif</option>
               <option value="INACTIVE">Pasif</option>
             </select>
-            <div className="text-xs text-gray-600 flex items-center">
-              <Filter className="w-3 h-3 mr-1" />
-              {filteredStocks.length} kayıt
-            </div>
           </div>
         </div>
 
@@ -1145,15 +1075,10 @@ const StockList: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mb-4">
             {currentItems.map((stock) => (
               <div key={stock.stockId} className="bg-white rounded border hover:shadow-sm transition-shadow p-3">
-                <div className="flex justify-between items-start mb-3">
-                  <div className="flex items-center">
-                    <div className={`p-1 rounded border ${getTypeColor(stock.stockTypeId || '')}`}>
-                      {getTypeIcon(stock.stockTypeId || '')}
-                    </div>
-                    <span className={`ml-2 px-2 py-0.5 rounded text-xs font-medium border ${getTypeColor(stock.stockTypeId || '')}`}>
-                      {getTypeLabel(stock)}
-                    </span>
-                  </div>
+                <div className="flex justify-between items-start mb-2">
+                  <span className={`px-2 py-0.5 rounded text-xs font-medium border ${getTypeColor(stock.stockTypeId || '')}`}>
+                    {getTypeLabel(stock)}
+                  </span>
                   <div className="flex space-x-1">
                     <button
                       onClick={() => handleShowMovements(stock)}
@@ -1180,44 +1105,23 @@ const StockList: React.FC = () => {
                   </div>
                 </div>
                 
-                <div className="mb-3">
-                  <p className="text-xs text-gray-500 font-mono mb-1">{stock.stockCode}</p>
-                  <h3 className="font-medium text-gray-900 text-sm leading-tight">{stock.stockName}</h3>
-                </div>
-
-                <div className="space-y-1 mb-3">
-                  <div className="flex items-center text-xs text-gray-600">
-                    <Calculator className="w-3 h-3 mr-1" />
-                    <span>%{stock.stockTaxRate}</span>
+                <div className="space-y-1.5 mb-2">
+                  <div className="text-xs text-gray-500">
+                    <span className="font-medium text-gray-700">Stok Kodu:</span> {stock.stockCode}
                   </div>
-                  {stock.barcodes && stock.barcodes.length > 0 && (
-                    <div className="flex items-center text-xs text-gray-600">
-                      <Barcode className="w-3 h-3 mr-1" />
-                      <span className="truncate">{stock.barcodes[0].barcodeValue}</span>
-                      {stock.barcodes.length > 1 && (
-                        <span className="ml-1 text-gray-400">+{stock.barcodes.length - 1}</span>
-                      )}
-                    </div>
-                  )}
-                  {stock.priceDefinitions && stock.priceDefinitions.length > 0 && (
-                    <div className="flex items-center text-xs text-gray-600">
-                      <DollarSign className="w-3 h-3 mr-1" />
-                      <span>{stock.priceDefinitions[0].stockPrice} {stock.priceDefinitions[0].currency}</span>
-                      {stock.priceDefinitions.length > 1 && (
-                        <span className="ml-1 text-gray-400">+{stock.priceDefinitions.length - 1}</span>
-                      )}
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-gray-600">Durum:</span>
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(stock.isActive)}`}>
-                      {stock.isActive ? 'Aktif' : 'Pasif'}
-                    </span>
+                  <h3 className="font-medium text-gray-900 text-sm">{stock.stockName}</h3>
+                  <div className="text-xs text-gray-500">
+                    <span className="font-medium text-gray-700">KDV:</span> %{stock.stockTaxRate}
                   </div>
                 </div>
 
-                <div className="text-xs text-gray-500 border-t pt-2">
-                  <p>{stock.creationDate ? new Date(stock.creationDate).toLocaleDateString('tr-TR') : ''}</p>
+                <div className="flex items-center justify-between border-t pt-2">
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(stock.isActive)}`}>
+                    {stock.isActive ? 'Aktif' : 'Pasif'}
+                  </span>
+                  <span className="text-xs text-gray-500">
+                    {stock.creationDate ? new Date(stock.creationDate).toLocaleDateString('tr-TR') : ''}
+                  </span>
                 </div>
               </div>
             ))}
@@ -1235,7 +1139,7 @@ const StockList: React.FC = () => {
                       Tip & Birim
                     </th>
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Barkod & Fiyat
+                      Barkod
                     </th>
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       KDV & Durum
@@ -1276,23 +1180,16 @@ const StockList: React.FC = () => {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="text-sm text-gray-900">
-                          {stock.barcodes && stock.barcodes.length > 0 && (
-                            <div className="flex items-center mb-1 text-xs">
+                          {stock.barcodes && stock.barcodes.length > 0 ? (
+                            <div className="flex items-center text-xs">
                               <Barcode className="w-3 h-3 mr-1 text-gray-400" />
                               <span className="truncate max-w-20">{stock.barcodes[0].barcodeValue}</span>
                               {stock.barcodes.length > 1 && (
                                 <span className="ml-1 text-gray-400">+{stock.barcodes.length - 1}</span>
                               )}
                             </div>
-                          )}
-                          {stock.priceDefinitions && stock.priceDefinitions.length > 0 && (
-                            <div className="flex items-center text-xs text-gray-600">
-                              <DollarSign className="w-3 h-3 mr-1 text-gray-400" />
-                              <span>{stock.priceDefinitions[0].stockPrice} {stock.priceDefinitions[0].currency}</span>
-                              {stock.priceDefinitions.length > 1 && (
-                                <span className="ml-1 text-gray-400">+{stock.priceDefinitions.length - 1}</span>
-                              )}
-                            </div>
+                          ) : (
+                            <span className="text-xs text-gray-400">-</span>
                           )}
                         </div>
                       </td>
@@ -1606,6 +1503,20 @@ const StockList: React.FC = () => {
                     <div className="space-y-3">
                       {(formData.barcodes || []).map((barcode, index) => (
                         <div key={index} className="flex items-center space-x-3 bg-white dark:bg-gray-900 p-3 rounded-lg border border-gray-200 dark:border-gray-700">
+                          {/* Master (tek seçim) */}
+                          <div className="flex items-center">
+                            <input
+                              type="radio"
+                              name="masterBarcode"
+                              checked={barcode.barcodeMaster || false}
+                              onChange={() => updateBarcode(index, 'barcodeMaster', true)}
+                              className="w-4 h-4 text-blue-600 bg-white border-gray-300 focus:ring-blue-500 cursor-pointer"
+                              title="Ana Barkod"
+                            />
+                            {barcode.barcodeMaster && (
+                              <span className="ml-2 text-xs text-blue-600 font-medium">Ana</span>
+                            )}
+                          </div>
                           <div className="flex-1">
                             <input
                               type="text"
@@ -1650,7 +1561,13 @@ const StockList: React.FC = () => {
                             onClick={() => {
                               setFormData(prev => ({
                                 ...prev,
-                                barcodes: (prev.barcodes || []).filter((_, i) => i !== index)
+                                barcodes: (() => {
+                                  const remaining = (prev.barcodes || []).filter((_, i) => i !== index);
+                                  if (remaining.length > 0 && !remaining.some(b => b.barcodeMaster)) {
+                                    remaining[0] = { ...remaining[0], barcodeMaster: true };
+                                  }
+                                  return remaining;
+                                })()
                               }));
                             }}
                             className="text-red-600 hover:text-red-800 p-1"
@@ -1659,6 +1576,12 @@ const StockList: React.FC = () => {
                           </button>
                         </div>
                       ))}
+                      {formErrors.barcode_master && (
+                        <div className="flex items-center mt-1 text-xs text-red-600">
+                          <AlertCircle className="w-3 h-3 mr-1" />
+                          {formErrors.barcode_master}
+                        </div>
+                      )}
                     </div>
                   </div>
 

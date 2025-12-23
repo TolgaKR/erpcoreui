@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { X, Save, AlertCircle, Building2, Hash } from 'lucide-react';
 import { BusinessCenterRequestDto, BusinessCenterResponseDto } from '../../types/businessCenter';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -118,6 +118,7 @@ const BusinessCenterModal: React.FC<BusinessCenterModalProps> = ({
                 </div>
                 <h4 className="text-sm font-semibold text-gray-900">İş Merkezi Bilgileri</h4>
               </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 {/* İş Merkezi Kodu */}
                 <div className="space-y-1">
@@ -169,23 +170,15 @@ const BusinessCenterModal: React.FC<BusinessCenterModalProps> = ({
                   )}
                 </div>
               </div>
-            </div>
 
-            {/* Status */}
-            <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
-              <div className="flex items-center space-x-2 mb-4">
-                <div className="p-1.5 bg-gray-200 rounded-lg">
-                  <Hash className="w-4 h-4 text-gray-600" />
-                </div>
-                <h4 className="text-sm font-semibold text-gray-900">Durum Ayarları</h4>
-              </div>
-              <div className="space-y-1">
+              {/* Durum - aynı kart içinde */}
+              <div className="mt-2 space-y-1">
                 <label className="block text-xs font-medium text-gray-700">
                   Durum <span className="text-red-500">*</span>
                 </label>
                 <select
                   value={formData.isActive.toString()}
-                  onChange={(e) => setFormData({...formData, isActive: e.target.value === 'true'})}
+                  onChange={(e) => setFormData({ ...formData, isActive: e.target.value === 'true' })}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition-colors"
                 >
                   <option value="true">Aktif</option>

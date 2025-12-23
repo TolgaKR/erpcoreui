@@ -6,8 +6,8 @@ export default function SignIn() {
   return (
     <>
       <PageMeta
-        title="Giriş Yap | CoreUI Dashboard"
-        description="CoreUI Dashboard sistemine giriş yapın"
+        title="Giriş Yap | Klovo ERP Sistemi"
+        description="Klovo ERP Sistemi'ne giriş yapın"
       />
       <AuthLayout>
         <SignInForm />

@@ -1,7 +1,7 @@
 import axiosInstance from '../config/axiosConfig';
 import { ExpenseCardRequestDto, ExpenseCardResponseDto } from '../types/expense';
 
-const API_URL = '/api/cost-cards';
+const API_URL = '/v1/cost-cards';
 
 export const ExpenseCardService = {
   // Belirli bir şirkete ait tüm masraf kartlarını getirir.
@@ -33,10 +33,15 @@ export const ExpenseCardService = {
   // Yeni bir masraf kartı oluşturur.
   createExpenseCard: async (expenseCard: ExpenseCardRequestDto): Promise<ExpenseCardResponseDto> => {
     try {
+      console.log('📤 Gider Kartı Oluşturuluyor:', JSON.stringify(expenseCard, null, 2));
       const response = await axiosInstance.post<ExpenseCardResponseDto>(API_URL, expenseCard);
+      console.log('✅ Gider Kartı Oluşturuldu:', response.data);
       return response.data;
     } catch (error) {
-      console.error('Error creating expense card:', error);
+      console.error('❌ Error creating expense card:', error);
+      if (error && typeof error === 'object' && 'response' in error) {
+        console.error('Backend Error Response:', (error as any).response?.data);
+      }
       throw error;
     }
   },

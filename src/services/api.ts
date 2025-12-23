@@ -1,38 +1,19 @@
-const API_BASE_URL = 'http://localhost:8082/api';
+// Dev: local backend -> http://localhost:8082/api
+// Prod: vercel/nginx rewrite ile -> /api
+const API_BASE_URL = import.meta.env.DEV ? 'http://localhost:8082/api' : '/api';
 
 // Token'ı localStorage'dan al
 const getToken = () => {
   return localStorage.getItem('authToken');
 };
 
-// API istekleri için headers (companyId ve branchId dahil)
+// API istekleri için headers
 const getHeaders = () => {
   const token = getToken();
-  const headers: Record<string, string> = {
+  return {
     'Content-Type': 'application/json',
+    ...(token && { Authorization: `Bearer ${token}` }),
   };
-  
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-  
-  // CompanyId ve BranchId'yi header'a ekle (güvenlik için)
-  const userStr = localStorage.getItem('user');
-  if (userStr) {
-    try {
-      const user = JSON.parse(userStr);
-      if (user.companyId) {
-        headers['X-Company-Id'] = user.companyId;
-      }
-      if (user.branchId) {
-        headers['X-Branch-Id'] = user.branchId;
-      }
-    } catch (e) {
-      console.warn('User parse error in getHeaders:', e);
-    }
-  }
-  
-  return headers;
 };
 
 import { JwtResponseDto } from '../types/auth';
@@ -128,7 +109,8 @@ async function http<T>(input: RequestInfo | URL, init?: RequestInit): Promise<{ 
 
 // Login API
 export const loginAPI = async (username: string, password: string): Promise<JwtResponseDto> => {
-  const result = await http<JwtResponseDto>(`${API_BASE_URL}/auth/login`, {
+  // Backend: POST /api/v1/auth/login  (bizim API_BASE_URL '/api' olduğu için: /v1/auth/login)
+  const result = await http<JwtResponseDto>(`${API_BASE_URL}/v1/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password }),
@@ -148,7 +130,9 @@ export const logoutAPI = async () => {
 
 // Kullanıcı bilgilerini getir (token doğrulama için kullanılabilir)
 export const getUserProfile = async () => {
-  const result = await http<{ id?: number }>(`${API_BASE_URL}/auth/profile`, {
+  // Not: Backend'de profile endpoint'i yoksa bu çağrı kullanılmamalı.
+  // (Varsa standart yol: GET /api/v1/auth/profile)
+  const result = await http<{ id?: number }>(`${API_BASE_URL}/v1/auth/profile`, {
     headers: getHeaders(),
   });
   return result;

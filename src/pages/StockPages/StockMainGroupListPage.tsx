@@ -5,7 +5,7 @@ import {
 import StockMainGroupModal from '../../modals/stock/StockMainGroupModal';
 import { getAllStockMainGroups, createStockMainGroup, updateStockMainGroup, deleteStockMainGroup } from '../../services/stockMainGroupService';
 import { StockMainGroupRequestDto, StockMainGroupResponseDto } from '../../types/stockMainGroup';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 // TypeScript interfaces
 interface FormErrors {

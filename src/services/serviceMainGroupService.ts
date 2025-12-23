@@ -1,12 +1,15 @@
 import axiosInstance from '../config/axiosConfig';
 import { ServiceMainGroupRequestDto, ServiceMainGroupResponseDto } from '../types/serviceMainGroup';
 
-const API_URL = '/api/service-main-groups';
+const API_URL = '/v1/service-main-groups';
 
 export const ServiceMainGroupService = {
   getAllServiceMainGroupsByCompany: async (companyId: string): Promise<ServiceMainGroupResponseDto[]> => {
     try {
-      const response = await axiosInstance.get(`${API_URL}/company/${companyId}`);
+      // Backend: GET /api/v1/service-main-groups (companyId header ile)
+      const response = await axiosInstance.get(API_URL, {
+        headers: { companyId },
+      });
       const data: unknown = response.data;
       if (Array.isArray(data)) return data as ServiceMainGroupResponseDto[];
       if (Array.isArray((data as { content?: unknown[] })?.content)) return (data as { content: ServiceMainGroupResponseDto[] }).content;

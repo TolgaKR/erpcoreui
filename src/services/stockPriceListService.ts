@@ -4,7 +4,7 @@ import { StockPriceListRequestDto, StockPriceListResponseDto } from '../types/st
 /**
  * API taban URL'si stok fiyat listeleri için.
  */
-const API_URL = '/stock/price-lists';
+const API_URL = '/v1/stock/price-lists';
 
 /**
  * Yeni bir fiyat listesi oluşturur.

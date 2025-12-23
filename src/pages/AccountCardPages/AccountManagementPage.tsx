@@ -17,7 +17,15 @@ import {
   AccountMainGroupService
 } from '../../services/accountMainGroupService';
 import { AccountService } from '../../services/accountService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
+import type { AdressCountryResponseDto } from '../../types/adressCountry';
+import type { AdressCityResponseDto } from '../../types/adressCity';
+import type { AdressTownResponseDto } from '../../types/adressTown';
+import { AdressCountryService } from '../../services/adressCountryService';
+import { AdressCityService } from '../../services/adressCityService';
+import { AdressTownService } from '../../services/adressTownService';
+import { AccountAddressService } from '../../services/accountAddressService';
+import type { AccountAddressResponseDto } from '../../types/accountAddress';
 
 interface FormErrors {
   [key: string]: string;
@@ -28,6 +36,9 @@ const AccountManagementPage: React.FC = () => {
   const [accounts, setAccounts] = useState<AccountResponseDto[]>([]);
   const [mainGroups, setMainGroups] = useState<AccountMainGroupResponseDto[]>([]);
   const [taxOffices, setTaxOffices] = useState<TaxOfficeResponseDto[]>([]);
+  const [countries, setCountries] = useState<AdressCountryResponseDto[]>([]);
+  const [cities, setCities] = useState<AdressCityResponseDto[]>([]);
+  const [towns, setTowns] = useState<AdressTownResponseDto[]>([]);
   const [filteredAccounts, setFilteredAccounts] = useState<AccountResponseDto[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedMainGroupId, setSelectedMainGroupId] = useState('');
@@ -35,6 +46,7 @@ const AccountManagementPage: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState(''); // 'ACTIVE' or 'INACTIVE'
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountResponseDto | null>(null);
+  const [editingAccountAddresses, setEditingAccountAddresses] = useState<AccountAddressResponseDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [notification, setNotification] = useState<{ type: 'success' | 'error', message: string } | null>(null);
   const [formErrors, setFormErrors] = useState<FormErrors>({});
@@ -49,6 +61,7 @@ const AccountManagementPage: React.FC = () => {
   };
 
   const fetchMainGroups = useCallback(async () => {
+    if (!companyId) return;
     try {
       const data = await AccountMainGroupService.getAllAccountMainGroupsByCompany(companyId);
       setMainGroups(data);
@@ -59,6 +72,7 @@ const AccountManagementPage: React.FC = () => {
   }, [companyId]);
 
   const fetchTaxOffices = useCallback(async () => {
+    if (!companyId) return;
     try {
       const data = await TaxOfficeService.getAllTaxOfficesByCompanyId(companyId);
       setTaxOffices(data);
@@ -67,6 +81,46 @@ const AccountManagementPage: React.FC = () => {
       showNotification('error', 'Vergi daireleri yüklenirken bir hata oluştu.');
     }
   }, [companyId]);
+
+  const fetchCountries = useCallback(async () => {
+    try {
+      const data = await AdressCountryService.getAllAdressCountries();
+      setCountries(data);
+    } catch (error) {
+      console.error('Error fetching countries:', error);
+      showNotification('error', 'Ülkeler yüklenirken bir hata oluştu.');
+    }
+  }, []);
+
+  const fetchCities = useCallback(async (countryIdParam: string) => {
+    if (!countryIdParam) {
+      setCities([]);
+      setTowns([]);
+      return;
+    }
+    try {
+      const data = await AdressCityService.getAllAdressCitiesByCountry(countryIdParam);
+      setCities(data);
+      setTowns([]);
+    } catch (error) {
+      console.error('Error fetching cities:', error);
+      showNotification('error', 'Şehirler yüklenirken bir hata oluştu.');
+    }
+  }, []);
+
+  const fetchTowns = useCallback(async (cityIdParam: string) => {
+    if (!cityIdParam) {
+      setTowns([]);
+      return;
+    }
+    try {
+      const data = await AdressTownService.getAllAdressTownsByCity(cityIdParam);
+      setTowns(data);
+    } catch (error) {
+      console.error('Error fetching towns:', error);
+      showNotification('error', 'İlçeler yüklenirken bir hata oluştu.');
+    }
+  }, []);
 
   const fetchAccounts = useCallback(async () => {
     setIsLoading(true);
@@ -85,7 +139,8 @@ const AccountManagementPage: React.FC = () => {
     fetchAccounts();
     fetchMainGroups();
     fetchTaxOffices();
-  }, [fetchAccounts, fetchMainGroups, fetchTaxOffices]);
+    fetchCountries();
+  }, [fetchAccounts, fetchMainGroups, fetchTaxOffices, fetchCountries]);
 
   useEffect(() => {
     const filtered = accounts.filter(account => {
@@ -124,11 +179,14 @@ const AccountManagementPage: React.FC = () => {
     setIsLoading(true);
 
     try {
+      // Backend account endpoint should not receive addresses; we sync them via AccountAddressService.
+      const { addresses = [], ...accountOnly } = modalFormData;
+
       // Add companyId and branchId from token to the request
       const dataToSubmit: AccountRequestDto = {
-        ...modalFormData,
-        companyId: companyId,
-        branchId: branchId,
+        ...accountOnly,
+        companyId,
+        branchId,
       };
 
       if (editingAccount) {
@@ -136,11 +194,58 @@ const AccountManagementPage: React.FC = () => {
         setAccounts(prev => prev.map(a =>
           a.accountId === updatedAccount.accountId ? updatedAccount : a
         ));
+
+        // Adresleri senkronla (update/create/delete)
+        const prevIds = new Set((editingAccountAddresses || []).map(a => a.accountAddressId));
+        const nextIds = new Set((addresses || []).filter((a: any) => a?.accountAddressId).map((a: any) => a.accountAddressId));
+        const toDelete = [...prevIds].filter(id => !nextIds.has(id));
+
+        await Promise.all([
+          ...toDelete.map((id) => AccountAddressService.deleteAccountAddress(id)),
+          ...(addresses || []).map((addr: any, idx) => {
+            const payload = {
+              ...addr,
+              companyId,
+              branchId,
+              accountId: editingAccount.accountId,
+              accountadressOrder: addr.accountadressOrder || idx + 1,
+              isActive: typeof addr.isActive === 'boolean' ? addr.isActive : true,
+            };
+
+            // remove frontend-only field before sending
+            delete (payload as any).accountAddressId;
+
+            if (addr?.accountAddressId) {
+              return AccountAddressService.updateAccountAddress(addr.accountAddressId, payload);
+            }
+            return AccountAddressService.createAccountAddress(payload);
+          }),
+        ]);
+
         showNotification('success', 'Cari kartı güncellendi');
       } else {
         const newAccount = await AccountService.createAccount(dataToSubmit);
         setAccounts(prev => [newAccount, ...prev]);
-        showNotification('success', 'Yeni cari kartı eklendi');
+        // Eğer modal içinde adresler girildiyse, cari oluşturulduktan sonra adresleri ayrı endpoint ile oluştur
+        if (addresses.length > 0) {
+          await Promise.all(
+            addresses.map((addr: any, idx) => {
+              const payload = {
+                ...addr,
+                companyId,
+                branchId,
+                accountId: newAccount.accountId,
+                accountadressOrder: addr.accountadressOrder || idx + 1,
+                isActive: typeof addr.isActive === 'boolean' ? addr.isActive : true,
+              };
+              delete (payload as any).accountAddressId;
+              return AccountAddressService.createAccountAddress(payload);
+            })
+          );
+          showNotification('success', `Yeni cari kartı eklendi (${addresses.length} adres ile).`);
+        } else {
+          showNotification('success', 'Yeni cari kartı eklendi');
+        }
       }
 
       resetForm();
@@ -157,6 +262,18 @@ const AccountManagementPage: React.FC = () => {
     setEditingAccount(account);
     setIsModalOpen(true);
     setFormErrors({});
+    setEditingAccountAddresses([]);
+
+    // Adresleri background'da getir (modal açılır, adresler geldiğinde listelenir)
+    (async () => {
+      try {
+        const data = await AccountAddressService.getAccountAddressesByAccountIdOrdered(account.accountId);
+        setEditingAccountAddresses(data);
+      } catch (error) {
+        console.error('Error fetching account addresses for edit:', error);
+        showNotification('error', 'Cari adresleri yüklenirken bir hata oluştu.');
+      }
+    })();
   };
 
   const handleDelete = async (id: string) => {
@@ -179,6 +296,7 @@ const AccountManagementPage: React.FC = () => {
     setEditingAccount(null);
     setIsModalOpen(false);
     setFormErrors({});
+    setEditingAccountAddresses([]);
   };
 
   const getStatusColor = (isActive: boolean) => {
@@ -227,51 +345,49 @@ const AccountManagementPage: React.FC = () => {
         )}
 
         {/* Header */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
+        <div className="bg-white rounded border p-4 mb-4">
           <div className="flex justify-between items-center">
             <div>
               <h1 className="text-lg font-semibold text-gray-900">Cari Kartlar Yönetim Sistemi</h1>
               <p className="text-sm text-gray-600 mt-0.5">Cari hesap bilgilerini merkezi olarak yönetin ve takip edin</p>
             </div>
             <div className="flex space-x-2">
-              <button
-                onClick={fetchAccounts}
-                disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border border-gray-300 rounded-md shadow-sm text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
-              >
-                <RefreshCw className={`w-3 h-3 mr-1 ${isLoading ? 'animate-spin' : ''}`} />
-                Yenile
-              </button>
-              <div className="flex border border-gray-300 rounded-md">
+              <div className="flex border rounded">
                 <button
                   onClick={() => setViewMode('cards')}
-                  className={`px-3 py-1.5 text-xs font-medium ${viewMode === 'cards' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'}`}
+                  className={`px-3 py-1.5 text-xs font-medium ${
+                    viewMode === 'cards' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
                 >
-                  Kart Görünümü
+                  Kart
                 </button>
                 <button
                   onClick={() => setViewMode('table')}
-                  className={`px-3 py-1.5 text-xs font-medium ${viewMode === 'table' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'}`}
+                  className={`px-3 py-1.5 text-xs font-medium ${
+                    viewMode === 'table' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
                 >
-                  Tablo Görünümü
+                  Tablo
                 </button>
               </div>
               <button
+                type="button"
                 onClick={exportData}
                 disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border border-gray-300 rounded-md shadow-sm text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+                className="inline-flex items-center px-3 py-1.5 border rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
               >
                 <Download className="w-3 h-3 mr-1" />
-                CSV İndir
+                CSV
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setEditingAccount(null);
                   setIsModalOpen(true);
                   setFormErrors({});
                 }}
                 disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border border-transparent rounded-md shadow-sm text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
+                className="inline-flex items-center px-3 py-1.5 border-transparent rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
               >
                 <Plus className="w-3 h-3 mr-1" />
                 Yeni Cari Ekle
@@ -281,24 +397,27 @@ const AccountManagementPage: React.FC = () => {
         </div>
 
         {/* Statistics Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-          <div className="bg-white p-4 rounded-lg shadow-sm">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+          {/* Toplam Cari */}
+          <div className="bg-white rounded border p-3">
             <div className="flex items-center">
-              <div className="p-1.5 bg-slate-100 rounded-lg">
+              <div className="p-1.5 bg-slate-100 rounded mr-3">
                 <User className="w-4 h-4 text-slate-600" />
               </div>
-              <div className="ml-3">
+              <div>
                 <p className="text-xs text-gray-600">Toplam Cari</p>
                 <p className="text-lg font-semibold text-gray-900">{accounts.length}</p>
               </div>
             </div>
           </div>
-          <div className="bg-white p-4 rounded-lg shadow-sm">
+
+          {/* Aktif Cariler */}
+          <div className="bg-white rounded border p-3">
             <div className="flex items-center">
-              <div className="p-1.5 bg-emerald-100 rounded-lg">
+              <div className="p-1.5 bg-emerald-100 rounded mr-3">
                 <CheckCircle className="w-4 h-4 text-emerald-600" />
               </div>
-              <div className="ml-3">
+              <div>
                 <p className="text-xs text-gray-600">Aktif Cariler</p>
                 <p className="text-lg font-semibold text-gray-900">
                   {accounts.filter(a => a.isActive).length}
@@ -306,28 +425,17 @@ const AccountManagementPage: React.FC = () => {
               </div>
             </div>
           </div>
-          <div className="bg-white p-4 rounded-lg shadow-sm">
+
+          {/* Pasif Cariler */}
+          <div className="bg-white rounded border p-3">
             <div className="flex items-center">
-              <div className="p-1.5 bg-blue-100 rounded-lg">
-                <Building2 className="w-4 h-4 text-blue-600" />
+              <div className="p-1.5 bg-red-100 rounded mr-3">
+                <AlertCircle className="w-4 h-4 text-red-600" />
               </div>
-              <div className="ml-3">
-                <p className="text-xs text-gray-600">Farklı Ana Grup</p>
+              <div>
+                <p className="text-xs text-gray-600">Pasif Cariler</p>
                 <p className="text-lg font-semibold text-gray-900">
-                  {new Set(accounts.map(a => a.mainGroupId)).size}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-white p-4 rounded-lg shadow-sm">
-            <div className="flex items-center">
-              <div className="p-1.5 bg-purple-100 rounded-lg">
-                <Hash className="w-4 h-4 text-purple-600" />
-              </div>
-              <div className="ml-3">
-                <p className="text-xs text-gray-600">Farklı Vergi Dairesi</p>
-                <p className="text-lg font-semibold text-gray-900">
-                  {new Set(accounts.map(a => a.taxOfficeId)).size}
+                  {accounts.filter(a => !a.isActive).length}
                 </p>
               </div>
             </div>
@@ -335,68 +443,43 @@ const AccountManagementPage: React.FC = () => {
         </div>
 
         {/* Filters */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div className="bg-white rounded border p-4 mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
+            {/* Cari Ara */}
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-3 h-3" />
+              <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400 w-3 h-3" />
               <input
                 type="text"
                 placeholder="Cari adı, kodu veya vergi no ile ara..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-8 w-full border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
+                className="pl-7 w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
               />
             </div>
-            <select
-              value={selectedMainGroupId}
-              onChange={(e) => setSelectedMainGroupId(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
-            >
-              <option value="">Tüm Ana Gruplar</option>
-              {mainGroups.map(group => (
-                <option key={group.mainGroupId} value={group.mainGroupId}>{group.mainGroupName}</option>
-              ))}
-            </select>
-            <select
-              value={selectedTaxOfficeId}
-              onChange={(e) => setSelectedTaxOfficeId(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
-            >
-              <option value="">Tüm Vergi Daireleri</option>
-              {taxOffices.map(office => (
-                <option key={office.taxOfficeId} value={office.taxOfficeId}>{office.taxOfficeName}</option>
-              ))}
-            </select>
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="border border-gray-300 rounded-md px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500"
-            >
-              <option value="">Tüm Durumlar</option>
-              <option value="ACTIVE">Aktif</option>
-              <option value="INACTIVE">Pasif</option>
-            </select>
-          </div>
-        </div>
 
-        {/* Results Summary */}
-        <div className="bg-white rounded border p-3 mb-4">
-          <div className="flex justify-between items-center text-sm text-gray-600">
-            <span>
-              {filteredAccounts.length} cari kart bulundu
-              {searchTerm && ` (${searchTerm} için arama sonucu)`}
-            </span>
+            {/* Durum Filtresi */}
+            <div>
+              <select
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+                className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
+              >
+                <option value="">Tüm Durumlar</option>
+                <option value="ACTIVE">Aktif</option>
+                <option value="INACTIVE">Pasif</option>
+              </select>
+            </div>
           </div>
         </div>
 
         {/* Content */}
         {isLoading ? (
-          <div className="bg-white rounded-lg shadow-sm p-12 text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600 mx-auto mb-4"></div>
-            <p className="text-lg text-gray-600">Cari kartlar yükleniyor...</p>
+          <div className="flex flex-col items-center justify-center h-64 bg-white rounded border">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600 mb-4"></div>
+            <p className="text-sm text-gray-600">Cari kartlar yükleniyor...</p>
           </div>
         ) : filteredAccounts.length === 0 ? (
-          <div className="bg-white rounded-lg shadow-sm p-12 text-center">
+          <div className="bg-white rounded border p-12 text-center">
             <User className="w-16 h-16 text-gray-400 mx-auto mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">Cari kart bulunamadı</h3>
             <p className="text-gray-600 mb-6">
@@ -405,10 +488,11 @@ const AccountManagementPage: React.FC = () => {
                 : 'Henüz cari kart eklenmemiş.'}
             </p>
             <button
+              type="button"
               onClick={() => setIsModalOpen(true)}
-              className="inline-flex items-center px-4 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700"
+              className="inline-flex items-center px-3 py-1.5 border-transparent rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700"
             >
-              <Plus className="w-4 h-4 mr-2" />
+              <Plus className="w-3 h-3 mr-1" />
               İlk Cariyi Ekle
             </button>
           </div>
@@ -416,30 +500,33 @@ const AccountManagementPage: React.FC = () => {
           <>
             {/* Cards View */}
             {viewMode === 'cards' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mb-4">
                 {filteredAccounts.map((account) => (
-                  <div key={account.accountId} className="bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow p-4">
+                  <div
+                    key={account.accountId}
+                    className="bg-white rounded border hover:shadow-sm transition-shadow p-3"
+                  >
                     <div className="flex justify-between items-start mb-3">
                       <div className="flex items-center">
-                        <div className="p-1.5 bg-gray-100 rounded-lg mr-2">
-                          <User className="w-4 h-4 text-gray-600" />
+                        <div className="p-1 bg-slate-100 rounded border border-slate-200">
+                          <User className="w-3 h-3 text-slate-600" />
                         </div>
-                        <span className={`px-2 py-0.5 rounded text-xs font-medium ${getStatusColor(account.isActive)}`}>
-                          {account.isActive ? 'Aktif' : 'Pasif'}
+                        <span className="ml-2 px-2 py-0.5 rounded text-xs font-medium border border-slate-200 text-slate-700">
+                          {account.accountCode}
                         </span>
                       </div>
                       <div className="flex space-x-1">
                         <button
                           onClick={() => handleEdit(account)}
                           disabled={isLoading}
-                          className="p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                          className="text-slate-600 hover:text-slate-800 disabled:opacity-50"
                         >
                           <Edit className="w-3 h-3" />
                         </button>
                         <button
                           onClick={() => handleDelete(account.accountId)}
                           disabled={isLoading}
-                          className="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                          className="text-red-600 hover:text-red-800 disabled:opacity-50"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -447,37 +534,37 @@ const AccountManagementPage: React.FC = () => {
                     </div>
 
                     <div className="mb-3">
-                      <p className="text-xs text-gray-500 font-mono mb-1">#{account.accountCode}</p>
-                      <h3 className="font-medium text-gray-900 text-sm leading-tight">{account.accountName} {account.accountSurname}</h3>
-                      {account.taxofficeNumber && (
-                        <p className="text-xs text-gray-600">Vergi No: {account.taxofficeNumber}</p>
-                      )}
-                      {account.taxOfficeName && (
-                        <p className="text-xs text-gray-600">Vergi Dairesi: {account.taxOfficeName}</p>
-                      )}
+                      <p className="text-xs text-gray-500 font-mono mb-1">
+                        {account.accountCode}
+                      </p>
+                      <h3 className="font-medium text-gray-900 text-sm leading-tight">
+                        {account.accountName} {account.accountSurname}
+                      </h3>
                     </div>
 
-                    <div className="space-y-1.5 mb-3">
-                      {account.mainGroupName && (
-                        <div className="flex items-center text-xs text-gray-600">
-                          <Users className="w-3 h-3 mr-1" />
-                          <span>Ana Grup: {account.mainGroupName}</span>
-                        </div>
-                      )}
-                      <div className="flex items-center text-xs text-gray-600">
-                        <Building2 className="w-3 h-3 mr-1" />
-                        <span>Şirket: {account.companyName} ({account.companyId})</span>
-                      </div>
-                      <div className="flex items-center text-xs text-gray-600">
-                        <Building2 className="w-3 h-3 mr-1" />
-                        <span>Şube: {account.branchName} ({account.branchId})</span>
+                    <div className="space-y-1 mb-3">
+                      {/* Durum */}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-gray-600">Durum:</span>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${
+                            account.isActive
+                              ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                              : 'bg-red-100 text-red-700 border-red-200'
+                          }`}
+                        >
+                          {account.isActive ? 'Aktif' : 'Pasif'}
+                        </span>
                       </div>
                     </div>
 
-                    <div className="border-t pt-3 flex justify-between items-center">
-                      <span className="text-xs text-gray-500">
-                        Oluşturulma: {new Date(account.creationDate).toLocaleDateString('tr-TR')}
-                      </span>
+                    {/* Oluşturulma Tarihi */}
+                    <div className="text-xs text-gray-500 border-t pt-2">
+                      <p>
+                        {account.creationDate
+                          ? new Date(account.creationDate).toLocaleDateString('tr-TR')
+                          : ''}
+                      </p>
                     </div>
                   </div>
                 ))}
@@ -486,7 +573,7 @@ const AccountManagementPage: React.FC = () => {
 
             {/* Table View */}
             {viewMode === 'table' && (
-              <div className="bg-white rounded-lg shadow-sm overflow-hidden mb-4">
+              <div className="bg-white rounded border overflow-hidden mb-4">
                 <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
@@ -534,10 +621,10 @@ const AccountManagementPage: React.FC = () => {
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="text-sm text-gray-900">
                               <div className="mb-1">
-                                Şirket: {account.companyName} ({account.companyId})
+                                Şirket: {account.companyName}
                               </div>
                               <div className="text-xs text-gray-500">
-                                Şube: {account.branchName} ({account.branchId})
+                                Şube: {account.branchName}
                               </div>
                             </div>
                           </td>
@@ -599,10 +686,16 @@ const AccountManagementPage: React.FC = () => {
           onClose={resetForm}
           onSubmit={handleSubmit}
           initialData={editingAccount}
+          initialAddresses={editingAccountAddresses}
           loading={isLoading}
           errors={formErrors}
           mainGroups={mainGroups}
           taxOffices={taxOffices}
+          countries={countries}
+          cities={cities}
+          towns={towns}
+          onCountryChange={fetchCities}
+          onCityChange={fetchTowns}
         />
       </div>
     </div>

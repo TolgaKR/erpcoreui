@@ -1,27 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { AlertCircle, X, Tag, FileText, Users, Building2 } from 'lucide-react';
-
-export interface StockCategoryFormData {
-  menuId: string;
-  mainMenuId: string;
-  createdUserId: string;
-  code: string;
-  name: string;
-  branchCode: string;
-  companyCode: string;
-}
-
-export interface StockCategoryResponse {
-  id: string;
-  menuId: string;
-  mainMenuId: string;
-  createdUserId: string;
-  createdAt: string;
-  code: string;
-  name: string;
-  branchCode: string;
-  companyCode: string;
-}
+import { AlertCircle, X } from 'lucide-react';
+import { StockCategoryRequestDto, StockCategoryResponseDto } from '../../types/stockCategory';
 
 interface FormErrors {
   [key: string]: string;
@@ -30,68 +9,54 @@ interface FormErrors {
 interface StockCategoryModalProps {
   open: boolean;
   onClose: () => void;
-  onSubmit: (formData: StockCategoryFormData) => void;
-  editingCategory?: StockCategoryResponse | null;
-  isLoading?: boolean;
+  onSubmit: (formData: StockCategoryRequestDto) => void;
+  initialData?: StockCategoryResponseDto | null;
+  loading?: boolean;
+  errors?: FormErrors;
+  companyId: string;
+  branchId: string;
 }
 
 const StockCategoryModal: React.FC<StockCategoryModalProps> = ({
   open,
   onClose,
   onSubmit,
-  editingCategory,
-  isLoading = false
+  initialData,
+  loading = false,
+  companyId,
+  branchId
 }) => {
-  const [formData, setFormData] = useState<StockCategoryFormData>({
-    menuId: '',
-    mainMenuId: '',
-    createdUserId: '',
-    code: '',
-    name: '',
-    branchCode: '',
-    companyCode: ''
-  });
+  const [categoryCode, setCategoryCode] = useState('');
+  const [categoryName, setCategoryName] = useState('');
+  const [isActive, setIsActive] = useState(true);
   const [formErrors, setFormErrors] = useState<FormErrors>({});
 
-  // Reset form when modal opens/closes or editing category changes
+  // Reset form when modal opens/closes or initial data changes
   useEffect(() => {
     if (open) {
-      if (editingCategory) {
-        setFormData({
-          menuId: editingCategory.menuId,
-          mainMenuId: editingCategory.mainMenuId,
-          createdUserId: editingCategory.createdUserId,
-          code: editingCategory.code,
-          name: editingCategory.name,
-          branchCode: editingCategory.branchCode,
-          companyCode: editingCategory.companyCode
-        });
+      if (initialData) {
+        setCategoryCode(initialData.categoryCode || '');
+        setCategoryName(initialData.categoryName || '');
+        setIsActive(initialData.isActive !== undefined ? initialData.isActive : true);
       } else {
-        setFormData({
-          menuId: '',
-          mainMenuId: '',
-          createdUserId: '',
-          code: '',
-          name: '',
-          branchCode: '',
-          companyCode: ''
-        });
+        setCategoryCode('');
+        setCategoryName('');
+        setIsActive(true);
       }
       setFormErrors({});
     }
-  }, [open, editingCategory]);
+  }, [open, initialData]);
 
   // Validation
   const validateForm = (): boolean => {
     const errors: FormErrors = {};
 
-    if (!formData.menuId.trim()) errors.menuId = 'Menu ID gereklidir';
-    if (!formData.mainMenuId.trim()) errors.mainMenuId = 'Ana Menu ID gereklidir';
-    if (!formData.createdUserId.trim()) errors.createdUserId = 'Oluşturan Kullanıcı ID gereklidir';
-    if (!formData.code.trim()) errors.code = 'Kategori kodu gereklidir';
-    if (!formData.name.trim()) errors.name = 'Kategori adı gereklidir';
-    if (!formData.branchCode.trim()) errors.branchCode = 'Şube kodu gereklidir';
-    if (!formData.companyCode.trim()) errors.companyCode = 'Şirket kodu gereklidir';
+    if (!categoryCode.trim()) {
+      errors.categoryCode = 'Kategori kodu gereklidir';
+    }
+    if (!categoryName.trim()) {
+      errors.categoryName = 'Kategori adı gereklidir';
+    }
 
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
@@ -104,6 +69,15 @@ const StockCategoryModal: React.FC<StockCategoryModalProps> = ({
       return;
     }
 
+    const formData: StockCategoryRequestDto = {
+      categoryCode: categoryCode.trim(),
+      categoryName: categoryName.trim(),
+      isActive,
+      stockSubMainGroupId: '',
+      companyId,
+      branchId
+    };
+
     onSubmit(formData);
   };
 
@@ -112,91 +86,38 @@ const StockCategoryModal: React.FC<StockCategoryModalProps> = ({
     onClose();
   };
 
-  const InputField = ({ 
-    label, 
-    name, 
-    type = 'text', 
-    required = false, 
-    placeholder,
-    helpText,
-    icon: Icon
-  }: {
-    label: string;
-    name: keyof StockCategoryFormData;
-    type?: string;
-    required?: boolean;
-    placeholder?: string;
-    helpText?: string;
-    icon?: React.ComponentType<{ className?: string }>;
-  }) => (
-    <div>
-      <label className="block text-sm font-medium text-gray-700 mb-1">
-        {label} {required && <span className="text-red-500">*</span>}
-      </label>
-      <div className="relative">
-        {Icon && (
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Icon className="h-4 w-4 text-gray-400" />
-          </div>
-        )}
-        <input
-          type={type}
-          value={formData[name]}
-          onChange={(e) => setFormData({...formData, [name]: e.target.value})}
-          placeholder={placeholder}
-          className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500 ${
-            formErrors[name] ? 'border-red-500' : 'border-gray-300'
-          } ${Icon ? 'pl-10' : ''}`}
-        />
-      </div>
-      {formErrors[name] && (
-        <div className="flex items-center mt-1 text-sm text-red-600">
-          <AlertCircle className="w-4 h-4 mr-1" />
-          {formErrors[name]}
-        </div>
-      )}
-      {helpText && !formErrors[name] && (
-        <p className="text-xs text-gray-500 mt-1">{helpText}</p>
-      )}
-    </div>
-  );
+  if (!open) return null;
 
   return (
     <>
       {/* Backdrop */}
       <div
-        className={`fixed inset-0 bg-black/30 transition-opacity duration-300 z-[100000] ${
-          open ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
+        className="fixed inset-0 bg-black/30 transition-opacity duration-300 z-[100000]"
         onClick={handleClose}
         aria-label="Kapat"
       />
       
       {/* Slide Modal */}
-      <div
-        className={`fixed right-0 top-0 h-full w-full max-w-2xl bg-white shadow-2xl transform transition-transform duration-300 ease-in-out z-[100001] ${
-          open ? 'translate-x-0' : 'translate-x-full'
-        }`}
+      <div 
+        className="fixed right-0 top-0 h-full w-full max-w-2xl bg-white dark:bg-gray-800 shadow-2xl transform transition-transform duration-300 ease-in-out z-[100001] overflow-hidden flex flex-col"
+        onClick={(e) => e.stopPropagation()}
       >
+        
         {/* Header */}
-        <div className="bg-white px-6 py-4 border-b border-gray-200 sticky top-0 z-10">
+        <div className="bg-white dark:bg-gray-800 px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="p-2 bg-gray-100 rounded-lg">
-                <Tag className="w-5 h-5 text-gray-600" />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">
-                  {editingCategory ? 'Kategori Düzenle' : 'Yeni Kategori Ekle'}
-                </h3>
-                <p className="text-sm text-gray-500">
-                  {editingCategory ? 'Kategori bilgilerini güncelleyin' : 'Yeni kategori oluşturun'}
-                </p>
-              </div>
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                {initialData ? 'Kategori Düzenle' : 'Yeni Kategori Ekle'}
+              </h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {initialData ? 'Kategori bilgilerini güncelleyin' : 'Yeni kategori oluşturun'}
+              </p>
             </div>
             <button
               onClick={handleClose}
-              className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+              type="button"
+              className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -204,124 +125,113 @@ const StockCategoryModal: React.FC<StockCategoryModalProps> = ({
         </div>
 
         {/* Form Content */}
-        <div className="flex-1 overflow-y-auto" style={{ height: 'calc(100vh - 140px)' }}>
-          <form onSubmit={handleSubmit} className="p-6 space-y-6">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto">
+          <div className="p-6 space-y-6">
             
-            {/* System Information */}
-            <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
-              <div className="flex items-center space-x-2 mb-4">
-                <div className="p-1.5 bg-gray-200 rounded-lg">
-                  <FileText className="w-4 h-4 text-gray-600" />
-                </div>
-                <h4 className="text-sm font-semibold text-gray-900">Sistem Bilgileri</h4>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <InputField
-                  label="Menu ID"
-                  name="menuId"
-                  required
-                  placeholder="Örn: MN-CAT-001"
-                  helpText="Benzersiz menu tanımlayıcısı"
-                  icon={FileText}
-                />
-                <InputField
-                  label="Ana Menu ID"
-                  name="mainMenuId"
-                  required
-                  placeholder="Örn: MAIN-CAT-001"
-                  helpText="Üst menu referansı"
-                  icon={FileText}
-                />
-                <InputField
-                  label="Oluşturan Kullanıcı ID"
-                  name="createdUserId"
-                  required
-                  placeholder="Örn: USER-001"
-                  helpText="Sisteme kaydeden kullanıcı"
-                  icon={Users}
-                />
-              </div>
-            </div>
-
             {/* Category Information */}
-            <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
-              <div className="flex items-center space-x-2 mb-4">
-                <div className="p-1.5 bg-gray-200 rounded-lg">
-                  <Tag className="w-4 h-4 text-gray-600" />
+            <div className="bg-gray-50 dark:bg-gray-900/40 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
+              <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+                Kategori Bilgileri
+              </h4>
+              
+              <div className="space-y-4">
+                {/* Kategori Kodu */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Kategori Kodu <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={categoryCode}
+                    onChange={(e) => setCategoryCode(e.target.value)}
+                    placeholder="Örn: ELK001"
+                    className={`w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white ${
+                      formErrors.categoryCode ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                  />
+                  {formErrors.categoryCode && (
+                    <div className="flex items-center mt-1 text-sm text-red-600">
+                      <AlertCircle className="w-4 h-4 mr-1" />
+                      {formErrors.categoryCode}
+                    </div>
+                  )}
+                  {!formErrors.categoryCode && (
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Benzersiz kategori kodu</p>
+                  )}
                 </div>
-                <h4 className="text-sm font-semibold text-gray-900">Kategori Bilgileri</h4>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <InputField
-                  label="Kategori Kodu"
-                  name="code"
-                  required
-                  placeholder="Örn: ELK001"
-                  helpText="Benzersiz kategori kodu"
-                  icon={Tag}
-                />
-                <InputField
-                  label="Kategori Adı"
-                  name="name"
-                  required
-                  placeholder="Örn: Elektronik Ürünler"
-                  helpText="Kategori açıklayıcı adı"
-                  icon={Tag}
-                />
+
+                {/* Kategori Adı */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Kategori Adı <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={categoryName}
+                    onChange={(e) => setCategoryName(e.target.value)}
+                    placeholder="Örn: Elektronik Ürünler"
+                    className={`w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500 dark:bg-gray-800 dark:border-gray-700 dark:text-white ${
+                      formErrors.categoryName ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                  />
+                  {formErrors.categoryName && (
+                    <div className="flex items-center mt-1 text-sm text-red-600">
+                      <AlertCircle className="w-4 h-4 mr-1" />
+                      {formErrors.categoryName}
+                    </div>
+                  )}
+                  {!formErrors.categoryName && (
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Kategori açıklayıcı adı</p>
+                  )}
+                </div>
+
+                {/* Active Status (moved here) */}
+                <div className="pt-2">
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Durum
+                  </label>
+                  <select
+                    value={isActive ? 'ACTIVE' : 'INACTIVE'}
+                    onChange={(e) => setIsActive(e.target.value === 'ACTIVE')}
+                    disabled={loading}
+                    className="w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-500 dark:border-gray-700 disabled:opacity-50"
+                  >
+                    <option value="ACTIVE">Aktif</option>
+                    <option value="INACTIVE">Pasif</option>
+                  </select>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    Kategoriyi aktif veya pasif yapın
+                  </p>
+                </div>
               </div>
             </div>
 
-            {/* Organization Information */}
-            <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
-              <div className="flex items-center space-x-2 mb-4">
-                <div className="p-1.5 bg-gray-200 rounded-lg">
-                  <Building2 className="w-4 h-4 text-gray-600" />
-                </div>
-                <h4 className="text-sm font-semibold text-gray-900">Organizasyon Bilgileri</h4>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <InputField
-                  label="Şube Kodu"
-                  name="branchCode"
-                  required
-                  placeholder="Örn: 001"
-                  helpText="Şube tanımlayıcısı"
-                  icon={Building2}
-                />
-                <InputField
-                  label="Şirket Kodu"
-                  name="companyCode"
-                  required
-                  placeholder="Örn: 001"
-                  helpText="Şirket tanımlayıcısı"
-                  icon={Building2}
-                />
-              </div>
-            </div>
+          </div>
 
-            {/* Form Actions */}
-            <div className="flex justify-end space-x-3 pt-6 border-t border-gray-200">
+          {/* Footer Actions */}
+          <div className="bg-white dark:bg-gray-800 px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex-shrink-0">
+            <div className="flex justify-end space-x-3">
               <button
                 type="button"
                 onClick={handleClose}
-                disabled={isLoading}
-                className="px-4 py-2 border border-gray-300 rounded text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition-colors"
+                disabled={loading}
+                className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 transition-colors"
               >
                 İptal
               </button>
               <button
                 type="submit"
-                disabled={isLoading}
-                className="inline-flex items-center px-4 py-2 border border-transparent rounded text-sm font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50 transition-colors"
+                disabled={loading}
+                className="inline-flex items-center px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50 transition-colors"
               >
-                {isLoading && (
+                {loading && (
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
                 )}
-                {editingCategory ? 'Güncelle' : 'Kaydet'}
+                {initialData ? 'Güncelle' : 'Kaydet'}
               </button>
             </div>
-          </form>
-        </div>
+          </div>
+        </form>
       </div>
     </>
   );

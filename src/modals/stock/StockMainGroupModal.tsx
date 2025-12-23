@@ -1,10 +1,81 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Save, X, Code, Package, AlertCircle } from 'lucide-react';
 import { StockMainGroupRequestDto, StockMainGroupResponseDto } from '../../types/stockMainGroup';
 
 export interface FormErrors {
   [key: string]: string;
 }
+
+// InputField component'i dışarı çıkar - re-render sorununu çözer
+interface InputFieldProps {
+  label: string;
+  name: keyof StockMainGroupRequestDto;
+  required?: boolean;
+  placeholder?: string;
+  maxLength?: number;
+  type?: 'text' | 'checkbox';
+  icon?: React.ReactNode;
+  value: string | boolean;
+  onChange: (name: keyof StockMainGroupRequestDto, value: string | boolean) => void;
+  error?: string;
+  loading?: boolean;
+}
+
+const InputField = React.memo<InputFieldProps>(({
+  label,
+  name,
+  required = false,
+  placeholder,
+  maxLength,
+  type = 'text',
+  icon,
+  value,
+  onChange,
+  error,
+  loading = false,
+}) => (
+  <div className="space-y-1">
+    <label className="block text-xs font-medium text-gray-700">
+      {label} {required && <span className="text-red-500">*</span>}
+    </label>
+    <div className="relative">
+      {icon && type === 'text' && (
+        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+          <div className="text-gray-400">
+            {icon}
+          </div>
+        </div>
+      )}
+      {type === 'text' ? (
+        <input
+          type="text"
+          value={value as string || ''}
+          onChange={e => onChange(name, e.target.value)}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          disabled={loading}
+          className={`w-full border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition-colors ${
+            error ? 'border-red-300' : 'border-gray-200'
+          } ${icon ? 'pl-10' : ''}`}
+        />
+      ) : (
+        <input
+          type="checkbox"
+          checked={value as boolean}
+          onChange={e => onChange(name, e.target.checked)}
+          disabled={loading}
+          className="form-checkbox h-4 w-4 text-slate-600 transition duration-150 ease-in-out"
+        />
+      )}
+    </div>
+    {error && (
+      <div className="flex items-center text-xs text-red-600">
+        <AlertCircle className="w-3 h-3 mr-1" />
+        {error}
+      </div>
+    )}
+  </div>
+));
 
 interface StockMainGroupModalProps {
   open: boolean;
@@ -32,6 +103,8 @@ const StockMainGroupModal: React.FC<StockMainGroupModalProps> = ({
   const [formData, setFormData] = useState<StockMainGroupRequestDto>(defaultForm);
 
   useEffect(() => {
+    if (!open) return; // Modal kapalıysa çalışma
+    
     if (initialData) {
       setFormData({
         mainGroupCode: initialData.mainGroupCode,
@@ -41,76 +114,16 @@ const StockMainGroupModal: React.FC<StockMainGroupModalProps> = ({
     } else {
       setFormData(defaultForm);
     }
-  }, [initialData]);
+  }, [initialData, open]);
 
-  const handleChange = (name: keyof StockMainGroupRequestDto, value: string | boolean) => {
+  const handleChange = useCallback((name: keyof StockMainGroupRequestDto, value: string | boolean) => {
     setFormData(prev => ({ ...prev, [name]: value }));
-  };
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSubmit(formData);
   };
-
-  const InputField = ({
-    label,
-    name,
-    required = false,
-    placeholder,
-    maxLength,
-    type = 'text',
-    icon
-  }: {
-    label: string;
-    name: keyof StockMainGroupRequestDto;
-    required?: boolean;
-    placeholder?: string;
-    maxLength?: number;
-    type?: 'text' | 'checkbox';
-    icon?: React.ReactNode;
-  }) => (
-    <div className="space-y-1">
-      <label className="block text-xs font-medium text-gray-700">
-        {label} {required && <span className="text-red-500">*</span>}
-      </label>
-      <div className="relative">
-        {icon && type === 'text' && (
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <div className="text-gray-400">
-              {icon}
-            </div>
-          </div>
-        )}
-        {type === 'text' ? (
-          <input
-            type="text"
-            value={formData[name] as string || ''}
-            onChange={e => handleChange(name, e.target.value)}
-            placeholder={placeholder}
-            maxLength={maxLength}
-            disabled={loading}
-            className={`w-full border rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition-colors ${
-              errors[name] ? 'border-red-300' : 'border-gray-200'
-            } ${icon ? 'pl-10' : ''}`}
-          />
-        ) : (
-          <input
-            type="checkbox"
-            checked={formData[name] as boolean}
-            onChange={e => handleChange(name, e.target.checked)}
-            disabled={loading}
-            className="form-checkbox h-4 w-4 text-slate-600 transition duration-150 ease-in-out"
-          />
-        )}
-      </div>
-      {errors[name] && (
-        <div className="flex items-center text-xs text-red-600">
-          <AlertCircle className="w-3 h-3 mr-1" />
-          {errors[name]}
-        </div>
-      )}
-    </div>
-  );
 
   return (
     <>
@@ -173,6 +186,10 @@ const StockMainGroupModal: React.FC<StockMainGroupModalProps> = ({
                   placeholder="SMG-ELC"
                   maxLength={50}
                   icon={<Code className="w-4 h-4" />}
+                  value={formData.mainGroupCode}
+                  onChange={handleChange}
+                  error={errors.mainGroupCode}
+                  loading={loading}
                 />
                 <InputField
                   label="Ana Grup Adı"
@@ -180,6 +197,10 @@ const StockMainGroupModal: React.FC<StockMainGroupModalProps> = ({
                   required
                   placeholder="Elektronik Ürünleri"
                   maxLength={100}
+                  value={formData.mainGroupName}
+                  onChange={handleChange}
+                  error={errors.mainGroupName}
+                  loading={loading}
                 />
                 {/* Is Active */}
                 <div className="flex items-center mt-4">

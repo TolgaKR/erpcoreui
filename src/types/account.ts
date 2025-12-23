@@ -1,3 +1,5 @@
+import type { AccountAddressRequestDto } from './accountAddress';
+
 export interface Account {
   accountId: string;
   companyId: string;
@@ -33,6 +35,11 @@ export interface AccountRequestDto {
   subMenuId?: string;
   mainGroupId?: string;
   taxOfficeId?: string;
+  /**
+   * Frontend helper: When creating a new account, you can collect multiple addresses in the modal.
+   * Backend account endpoint may ignore this field; we also create addresses via AccountAddressService.
+   */
+  addresses?: Array<AccountAddressRequestDto & { accountAddressId?: string }>;
 }
 
 export interface AccountResponseDto {

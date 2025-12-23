@@ -14,7 +14,7 @@ import { BarcodeCardRequestDto, BarcodeCardResponseDto } from '../../types/barco
 import { CompanyCardResponseDto } from '../../types/company';
 import { BranchResponseDto } from '../../types/branch';
 import { SubMenuResponseDto } from '../../types/subMenu';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -73,11 +73,26 @@ const StockBarcodeType: React.FC = () => {
   const [barcodeTypeFormData, setBarcodeTypeFormData] = useState<BarcodeTypeRequestDto>(initialBarcodeTypeFormData);
   const [barcodeCardFormData, setBarcodeCardFormData] = useState<BarcodeCardRequestDto>(initialBarcodeCardFormData);
 
+  // user geç geldiyse formData içindeki company/branch'ı güncelle
+  useEffect(() => {
+    if (!user) return;
+    setBarcodeTypeFormData(prev => ({
+      ...prev,
+      companyId: prev.companyId || user.companyId || '',
+      branchId: prev.branchId || user.branchId || '',
+    }));
+    setBarcodeCardFormData(prev => ({
+      ...prev,
+      companyId: prev.companyId || user.companyId || '',
+      branchId: prev.branchId || user.branchId || '',
+    }));
+  }, [user]);
+
   const fetchBarcodeTypes = useCallback(async () => {
     setIsLoading(true);
     try {
       console.log('🔄 Barkod tipleri çekiliyor...');
-      const result = await getAllBarcodeTypes();
+      const result = await getAllBarcodeTypes(user?.companyId);
       
       if (result.ok) {
         console.log('✅ Barkod tipleri başarıyla alındı:', result.data.length, 'adet');
@@ -92,13 +107,13 @@ const StockBarcodeType: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [user?.companyId]);
 
   const fetchBarcodeCards = useCallback(async () => {
     setIsLoading(true);
     try {
       console.log('🔄 Barkod kartları çekiliyor...');
-      const result = await getAllBarcodeCards();
+      const result = await getAllBarcodeCards(user?.companyId);
       
       if (result.ok) {
         console.log('✅ Barkod kartları başarıyla alındı:', result.data.length, 'adet');
@@ -113,7 +128,7 @@ const StockBarcodeType: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [user?.companyId]);
 
   const fetchDropdownData = useCallback(async () => {
     try {
@@ -232,7 +247,7 @@ const StockBarcodeType: React.FC = () => {
       
       try {
         if (editingBarcodeType) {
-          const result = await updateBarcodeType(editingBarcodeType.barcodeTypeId, barcodeTypeFormData);
+          const result = await updateBarcodeType(editingBarcodeType.barcodeTypeId, barcodeTypeFormData, user?.companyId, user?.id);
           if (result.ok) {
             setBarcodeTypes(prev => prev.map(b => b.barcodeTypeId === editingBarcodeType.barcodeTypeId ? result.data : b));
             showNotification('success', 'Barkod tipi güncellendi');
@@ -240,7 +255,7 @@ const StockBarcodeType: React.FC = () => {
             showNotification('error', result.message || 'Güncelleme başarısız');
           }
         } else {
-          const result = await createBarcodeType(barcodeTypeFormData);
+          const result = await createBarcodeType(barcodeTypeFormData, user?.companyId, user?.id);
           if (result.ok) {
             setBarcodeTypes(prev => [result.data, ...prev]);
             showNotification('success', 'Yeni barkod tipi eklendi');
@@ -266,7 +281,7 @@ const StockBarcodeType: React.FC = () => {
       
       try {
         if (editingBarcodeCard) {
-          const result = await updateBarcodeCard(editingBarcodeCard.barcodeId, barcodeCardFormData);
+          const result = await updateBarcodeCard(editingBarcodeCard.barcodeId, barcodeCardFormData, user?.companyId, user?.id);
           if (result.ok) {
             setBarcodeCards(prev => prev.map(b => b.barcodeId === editingBarcodeCard.barcodeId ? result.data : b));
             showNotification('success', 'Barkod kartı güncellendi');
@@ -274,7 +289,7 @@ const StockBarcodeType: React.FC = () => {
             showNotification('error', result.message || 'Güncelleme başarısız');
           }
         } else {
-          const result = await createBarcodeCard(barcodeCardFormData);
+          const result = await createBarcodeCard(barcodeCardFormData, user?.companyId, user?.id);
           if (result.ok) {
             setBarcodeCards(prev => [result.data, ...prev]);
             showNotification('success', 'Yeni barkod kartı eklendi');

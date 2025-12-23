@@ -2,14 +2,14 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import AccountNewModal from '../../modals/account/AccountNewModal';
+// import AccountNewModal from '../../modals/account/AccountNewModal'; // Modal kaldırıldı
 import { AccountRequestDto } from '../../types/account';
 import { AccountMainGroupResponseDto } from '../../types/accountMainGroup';
 import { AccountTaxOfficeResponseDto } from '../../types/accountTaxOffice';
 import { AccountService } from '../../services/accountService';
 import { AccountMainGroupService } from '../../services/accountMainGroupService';
 import { AccountTaxOfficeService } from '../../services/accountTaxOfficeService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -92,16 +92,20 @@ const AccountCreatePage: React.FC = () => {
   };
 
   return (
-    <AccountNewModal
-      open={true} // Always open as it's a dedicated creation page
-      onClose={handleCloseModal}
-      onSubmit={handleSubmit}
-      initialData={null} // No initial data for creation
-      loading={isLoading}
-      errors={formErrors}
-      mainGroups={mainGroups}
-      taxOffices={taxOffices}
-    />
+    <div className="min-h-screen bg-gray-50 p-4 flex items-center justify-center">
+      <div className="bg-white rounded-lg shadow-sm p-8 text-center max-w-md">
+        <h3 className="text-lg font-medium text-gray-900 mb-2">Modal Kaldırıldı</h3>
+        <p className="text-gray-600 mb-4">
+          Cari kartı oluşturma modalı geçici olarak kaldırıldı.
+        </p>
+        <button
+          onClick={() => navigate('/cards/account')}
+          className="px-4 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700"
+        >
+          Cari Listesine Dön
+        </button>
+      </div>
+    </div>
   );
 };
 

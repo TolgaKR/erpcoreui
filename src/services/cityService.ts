@@ -1,7 +1,7 @@
 import { apiRequestWithHeaders } from './api';
 import { CityRequestDto, CityResponseDto } from '../types/city.ts';
 
-const API_URL = '/cities';
+const API_URL = '/v1/cities';
 
 // Yeni bir şehir oluşturur. (POST /api/cities)
 export const createCity = (request: CityRequestDto) => {

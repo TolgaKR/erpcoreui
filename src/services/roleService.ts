@@ -1,7 +1,7 @@
 import { apiRequest } from './api';
 import { RoleRequestDto, RoleResponseDto } from '../types/role.ts';
 
-const API_URL = '/roles';
+const API_URL = '/v1/roles';
 
 // Yeni bir rol oluşturur. (POST /api/roles)
 export const createRole = (request: RoleRequestDto) => {

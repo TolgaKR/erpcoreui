@@ -1,41 +1,74 @@
 export interface BarcodeCardRequestDto {
-  barcodeId: string;
-  barcodeCode: string;
+  barcodeId?: string; // Optional ID for updates
+  barcodeCode?: string; // Sistem takip kodu (opsiyonel - backend otomatik üretebilir)
+  barcodeValue: string; // Fiziksel barkod numarası (869...) - ZORUNLU
   barcodeMaster: boolean;
-  barcodeOrder: number;
   isActive: boolean;
   companyId: string;
   branchId: string;
-  subMenuId: string;
   barcodeTypeId: string;
   unitId: string;
   stockCardId: string;
+  subMenuId?: string; // Optional subMenuId
+  barcodeOrder?: number; // Optional barcode order
 }
 
 export interface BarcodeCardResponseDto {
   barcodeId: string;
-  barcodeValue: string;
-  barcodeStockCode: string;
+  barcodeCode: string; // Sistem takip kodu (BC-001)
+  barcodeValue: string; // Fiziksel barkod numarası (869...) - TARANACAK OLAN
   barcodeMaster: boolean;
-  barcodeOrder: number;
   isActive: boolean;
   companyId: string;
-  companyName: string;
+  companyName?: string;
   branchId: string;
-  branchName: string;
-  subMenuId: string;
-  subMenuName: string;
+  branchName?: string;
   barcodeTypeId: string;
-  barcodeTypeName: string;
+  barcodeTypeName?: string;
   unitId: string;
-  unitName: string;
+  unitName?: string;
   stockCardId: string;
-  stockCardName: string;
-  createdUserId: string;
+  stockCardCode?: string; // Stok kodu
+  stockCardName?: string; // Stok adı
+  subMenuId?: string; // Optional subMenuId
+  subMenuName?: string; // Optional subMenuName
+  barcodeOrder?: number; // Optional barcode order
+  barcodeStockCode?: string; // Alias for stockCardCode
+  createdUserId?: string;
   creationDate: string;
-  updatedUserId: string;
+  updatedUserId?: string;
   updatedDate: string;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

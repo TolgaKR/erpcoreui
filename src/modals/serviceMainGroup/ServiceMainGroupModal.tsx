@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { X, Save, AlertCircle, Hash, Briefcase } from 'lucide-react';
 import { ServiceMainGroupRequestDto, ServiceMainGroupResponseDto } from '../../types/serviceMainGroup';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;

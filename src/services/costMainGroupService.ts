@@ -1,7 +1,7 @@
 import axiosInstance from '../config/axiosConfig';
 import { CostMainGroupRequestDto, CostMainGroupResponseDto } from '../types/costMainGroup';
 
-const API_URL = '/api/cost-main-groups';
+const API_URL = '/v1/cost-main-groups';
 
 export const CostMainGroupService = {
   // Belirli bir şirkete ait tüm maliyet ana grup kartlarını getirir.

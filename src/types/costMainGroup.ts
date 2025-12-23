@@ -21,6 +21,7 @@ export interface CostMainGroupRequestDto {
   isActive: boolean;
   companyId: string;
   branchId: string;
+  subMenuId?: string; // Optional subMenuId
 }
 
 export interface CostMainGroupResponseDto {
@@ -32,6 +33,8 @@ export interface CostMainGroupResponseDto {
   companyName: string;
   branchId: string;
   branchName: string;
+  subMenuId?: string; // Optional subMenuId
+  subMenuName?: string; // Optional subMenuName
   createdUserCode: string;
   creationDate: string;
   updatedUserCode: string;

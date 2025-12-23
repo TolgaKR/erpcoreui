@@ -130,9 +130,16 @@ const BankAccountCardModal: React.FC<BankAccountCardModalProps> = ({
           </div>
         </div>
 
+
+
+
+
         {/* Form Content */}
         <div className="flex-1 overflow-y-auto" style={{ height: 'calc(100vh - 140px)' }}>
           <form onSubmit={handleSubmit} className="p-6 space-y-6">
+
+
+            
             {/* Bank Account Information */}
             <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
               <div className="flex items-center space-x-2 mb-4">
@@ -141,6 +148,25 @@ const BankAccountCardModal: React.FC<BankAccountCardModalProps> = ({
                 </div>
                 <h4 className="text-sm font-semibold text-gray-900">Banka Hesap Kartı Bilgileri</h4>
               </div>
+               {/* Hesap Kodu */}
+               <div className="space-y-1">
+                  <label className="block text-xs font-medium text-gray-700">
+                    Hesap Kodu <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Hash className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input
+                      type="text"
+                      name="bankaccountCode"
+                      value={formData.bankaccountCode}
+                      onChange={handleChange}
+                      placeholder="TR001"
+                      className="w-full pl-10 pr-3 py-2 border rounded-lg text-xs focus:outline-none focus:ring-1 border-gray-200 focus:ring-slate-500 focus:border-slate-500"
+                    />
+                  </div>
+                  {errors.bankaccountCode && <p className="mt-1 text-xs text-red-600 flex items-center"><AlertCircle className="w-3 h-3 mr-1" />{errors.bankaccountCode}</p>}
+                </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div>
                   <label htmlFor="bankId" className="block text-xs font-medium text-gray-700 mb-1">
@@ -165,25 +191,7 @@ const BankAccountCardModal: React.FC<BankAccountCardModalProps> = ({
                   {errors.bankId && <p className="mt-1 text-xs text-red-600">{errors.bankId}</p>}
                 </div>
 
-                {/* Hesap Kodu */}
-                <div className="space-y-1">
-                  <label className="block text-xs font-medium text-gray-700">
-                    Hesap Kodu <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Hash className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                    <input
-                      type="text"
-                      name="bankaccountCode"
-                      value={formData.bankaccountCode}
-                      onChange={handleChange}
-                      placeholder="TR001"
-                      className="w-full pl-10 pr-3 py-2 border rounded-lg text-xs focus:outline-none focus:ring-1 border-gray-200 focus:ring-slate-500 focus:border-slate-500"
-                    />
-                  </div>
-                  {errors.bankaccountCode && <p className="mt-1 text-xs text-red-600 flex items-center"><AlertCircle className="w-3 h-3 mr-1" />{errors.bankaccountCode}</p>}
-                </div>
-
+               
                 {/* Hesap Adı */}
                 <div className="space-y-1">
                   <label className="block text-xs font-medium text-gray-700">
@@ -297,30 +305,22 @@ const BankAccountCardModal: React.FC<BankAccountCardModalProps> = ({
                   </div>
                   {errors.bankaccountCurrency && <p className="mt-1 text-xs text-red-600 flex items-center"><AlertCircle className="w-3 h-3 mr-1" />{errors.bankaccountCurrency}</p>}
                 </div>
-              </div>
-            </div>
 
-            {/* Status */}
-            <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
-              <div className="flex items-center space-x-2 mb-4">
-                <div className="p-1.5 bg-gray-200 rounded-lg">
-                  <Hash className="w-4 h-4 text-gray-600" />
+                {/* Durum - Banka Hesap Kartı Bilgileri içinde */}
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-gray-700">
+                    Durum <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={formData.isActive.toString()}
+                    onChange={(e) => setFormData({ ...formData, isActive: e.target.value === 'true' })}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition-colors"
+                  >
+                    <option value="true">Aktif</option>
+                    <option value="false">Pasif</option>
+                  </select>
+                  <p className="text-xs text-gray-500 mt-2">Pasif banka hesapları sistem içinde kullanılamaz</p>
                 </div>
-                <h4 className="text-sm font-semibold text-gray-900">Durum Ayarları</h4>
-              </div>
-              <div className="space-y-1">
-                <label className="block text-xs font-medium text-gray-700">
-                  Durum <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={formData.isActive.toString()}
-                  onChange={(e) => setFormData({...formData, isActive: e.target.value === 'true'})}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition-colors"
-                >
-                  <option value="true">Aktif</option>
-                  <option value="false">Pasif</option>
-                </select>
-                <p className="text-xs text-gray-500 mt-2">Pasif banka hesapları sistem içinde kullanılamaz</p>
               </div>
             </div>
           </form>

@@ -5,7 +5,7 @@ import {
 import CostMainGroupModal from '../../modals/cost/CostMainGroupModal';
 import { CostMainGroupResponseDto, CostMainGroupRequestDto } from '../../types/costMainGroup';
 import { CostMainGroupService } from '../../services/costMainGroupService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -470,11 +470,11 @@ const CostGroupManagement = () => {
                     </div>
                     <div className="flex items-center text-xs text-gray-600">
                       <Building2 className="w-3 h-3 mr-1" />
-                      <span>Şube: {group.branchName} ({group.branchId})</span>
+                      <span>Şube: {group.branchName}</span>
                     </div>
                     <div className="flex items-center text-xs text-gray-600">
                       <Hash className="w-3 h-3 mr-1" />
-                      <span>Şirket: {group.companyName} ({group.companyId})</span>
+                      <span>Şirket: {group.companyName}</span>
                     </div>
                     <div className="flex items-center text-xs text-gray-600">
                       <User className="w-3 h-3 mr-1" />
@@ -551,11 +551,11 @@ const CostGroupManagement = () => {
                           <div className="text-xs text-gray-900">
                             <div className="flex items-center mb-1">
                               <Building2 className="w-3 h-3 mr-1 text-gray-400" />
-                              Şube: {group.branchName} ({group.branchId})
+                              Şube: {group.branchName}
                             </div>
                             <div className="flex items-center">
                               <Hash className="w-3 h-3 mr-1 text-gray-400" />
-                              Şirket: {group.companyName} ({group.companyId})
+                              Şirket: {group.companyName}
                             </div>
                           </div>
                         </td>

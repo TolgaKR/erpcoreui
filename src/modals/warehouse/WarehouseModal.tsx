@@ -45,14 +45,10 @@ const WarehouseModal: React.FC<WarehouseModalProps> = ({
   branchId,
   branchCode,
 }) => {
-  console.log('📦 WarehouseModal - warehouseTypes:', warehouseTypes);
-  console.log('📊 WarehouseModal - warehouseTypes sayısı:', warehouseTypes.length);
-  console.log('🌍 WarehouseModal - countries:', countries);
-  console.log('🏙️ WarehouseModal - cities:', cities);
-  console.log('🏘️ WarehouseModal - towns:', towns);
-  console.log('🏢 WarehouseModal - companyId:', companyId);
-  console.log('🏪 WarehouseModal - branchId:', branchId);
-  console.log('🔖 WarehouseModal - branchCode:', branchCode);
+  // Debug logs (geliştirme için)
+  if (open) {
+    console.log('WarehouseModal opened - countries:', countries.length, 'warehouseTypes:', warehouseTypes.length);
+  }
 
   const [formData, setFormData] = React.useState<WarehouseRequestDto>({
     warehouseCode: '',
@@ -135,9 +131,19 @@ const WarehouseModal: React.FC<WarehouseModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
+    // UUID generate et (geçici çözüm - normalde backend yapmalı)
+    const generateUUID = () => {
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+        const r = Math.random() * 16 | 0;
+        const v = c === 'x' ? r : (r & 0x3 | 0x8);
+        return v.toString(16);
+      });
+    };
+    
     // Boş string'leri undefined'a çevir
     const cleanedData: WarehouseRequestDto = {
       ...formData,
+      warehouseId: initialData?.warehouseId || generateUUID(), // Yeni ise UUID generate et
       warehouseTypeId: formData.warehouseTypeId || undefined,
       warehouseBranchId: formData.warehouseBranchId || undefined,
       warehouseCountryId: formData.warehouseCountryId || undefined,
@@ -146,7 +152,8 @@ const WarehouseModal: React.FC<WarehouseModalProps> = ({
       warehouseAddress: formData.warehouseAddress?.trim() || undefined,
     };
     
-    console.log('📤 Depo kaydediliyor - Temizlenmiş data:', cleanedData);
+    console.log('📤 Depo kaydediliyor - UUID ile:', cleanedData.warehouseId);
+    console.log('📤 Full data:', cleanedData);
     
     onSubmit(cleanedData);
   };
@@ -308,6 +315,27 @@ const WarehouseModal: React.FC<WarehouseModalProps> = ({
                     )}
                   </div>
                 </div>
+
+                {/* Durum - Temel Bilgiler içinde */}
+                <div className="mt-4 space-y-1">
+                  <label className="block text-xs font-medium text-gray-700">
+                    Durum <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    name="isActive"
+                    value={formData.isActive ? 'true' : 'false'}
+                    onChange={(e) =>
+                      setFormData(prev => ({ ...prev, isActive: e.target.value === 'true' }))
+                    }
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition-colors"
+                  >
+                    <option value="true">Aktif</option>
+                    <option value="false">Pasif</option>
+                  </select>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Pasif depolar sistem içinde kullanılamaz.
+                  </p>
+                </div>
               </div>
 
               {/* Adres Bilgileri */}
@@ -334,8 +362,8 @@ const WarehouseModal: React.FC<WarehouseModalProps> = ({
                         className="w-full pl-10 pr-3 py-2 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition-colors"
                       >
                         <option value="">Seçiniz...</option>
-                        {countries.filter(c => c.isActive && c.adressCountryId).map(country => (
-                          <option key={country.adressCountryId} value={country.adressCountryId}>
+                        {countries.filter(c => c.countryId).map(country => (
+                          <option key={country.countryId} value={country.countryId}>
                             {country.countryName}
                           </option>
                         ))}
@@ -358,7 +386,7 @@ const WarehouseModal: React.FC<WarehouseModalProps> = ({
                         className="w-full pl-10 pr-3 py-2 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition-colors disabled:bg-gray-100"
                       >
                         <option value="">Seçiniz...</option>
-                        {cities.filter(c => c.adressCountryId === formData.warehouseCountryId && c.isActive && c.cityId).map(city => (
+                        {cities.filter(c => c.countryId === formData.warehouseCountryId && c.cityId).map(city => (
                           <option key={city.cityId} value={city.cityId}>
                             {city.cityName}
                           </option>
@@ -384,7 +412,7 @@ const WarehouseModal: React.FC<WarehouseModalProps> = ({
                         className="w-full pl-10 pr-3 py-2 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition-colors disabled:bg-gray-100"
                       >
                         <option value="">Seçiniz...</option>
-                        {towns.filter(t => t.adressCityId === formData.warehouseCityId && t.isActive && t.townId).map(town => (
+                        {towns.filter(t => t.cityId === formData.warehouseCityId && t.townId).map(town => (
                           <option key={town.townId} value={town.townId}>
                             {town.townName}
                           </option>
@@ -412,27 +440,6 @@ const WarehouseModal: React.FC<WarehouseModalProps> = ({
                 </div>
               </div>
 
-              {/* Durum */}
-              <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
-                <div className="flex items-center space-x-2 mb-4">
-                  <div className="p-1.5 bg-gray-200 rounded-lg">
-                    <Hash className="w-4 h-4 text-gray-600" />
-                  </div>
-                  <h4 className="text-sm font-semibold text-gray-900">Durum Ayarları</h4>
-                </div>
-                <div className="flex space-x-6">
-                  <label className="flex items-center">
-                    <input
-                      type="checkbox"
-                      name="isActive"
-                      checked={formData.isActive}
-                      onChange={handleChange}
-                      className="h-4 w-4 text-slate-600 focus:ring-slate-500 border-gray-300 rounded"
-                    />
-                    <span className="ml-2 text-xs text-gray-700">Aktif</span>
-                  </label>
-                </div>
-              </div>
             </form>
           </div>
 

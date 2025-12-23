@@ -1,7 +1,7 @@
 import { apiRequestWithHeaders } from './api';
 import { CountryRequestDto, CountryResponseDto } from '../types/country.ts';
 
-const API_URL = '/countries';
+const API_URL = '/v1/countries';
 
 // Yeni bir ülke oluşturur. (POST /api/countries)
 export const createCountry = (request: CountryRequestDto) => {

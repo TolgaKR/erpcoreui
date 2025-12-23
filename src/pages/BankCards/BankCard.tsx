@@ -1,14 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Plus, Search, Edit, Trash2, Download,
-  AlertCircle, CheckCircle, Building2, Hash
+  AlertCircle, CheckCircle, Building2, Hash, Banknote
 } from 'lucide-react';
 import BankModal from '../../modals/bank/BankModal';
 import { BankResponseDto, BankRequestDto } from '../../types/bank';
 import { BankCityResponseDto } from '../../types/bankCity';
 import { BankService } from '../../services/bankService';
 import { BankCityService } from '../../services/bankCityService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -208,43 +208,43 @@ export default function BankCardManagement() {
         )}
 
         {/* Header */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
+        <div className="bg-white rounded border p-4 mb-4">
           <div className="flex justify-between items-center">
             <div>
               <h1 className="text-lg font-semibold text-gray-900">Banka Kartları</h1>
               <p className="text-sm text-gray-600 mt-0.5">Şirket banka kartlarını yönetin</p>
             </div>
             <div className="flex space-x-2">
-              <div className="flex border border-gray-300 rounded-md">
+              <div className="flex border rounded">
                 <button
                   onClick={() => setViewMode('cards')}
                   className={`px-3 py-1.5 text-xs font-medium ${
-                    viewMode === 'cards' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'
+                    viewMode === 'cards' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
                   }`}
                 >
-                  Kart Görünümü
+                  Kart
                 </button>
                 <button
                   onClick={() => setViewMode('table')}
                   className={`px-3 py-1.5 text-xs font-medium ${
-                    viewMode === 'table' ? 'bg-slate-200 text-slate-900' : 'text-gray-700 hover:bg-slate-100'
+                    viewMode === 'table' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
                   }`}
                 >
-                  Tablo Görünümü
+                  Tablo
                 </button>
               </div>
               <button
                 onClick={exportData}
                 disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border border-gray-300 rounded-md shadow-sm text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+                className="inline-flex items-center px-3 py-1.5 border rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
               >
                 <Download className="w-3 h-3 mr-1" />
-                CSV İndir
+                CSV
               </button>
               <button
                 onClick={() => setIsModalOpen(true)}
                 disabled={isLoading}
-                className="inline-flex items-center px-3 py-1.5 border border-transparent rounded-md shadow-sm text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
+                className="inline-flex items-center px-3 py-1.5 border-transparent rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
               >
                 <Plus className="w-3 h-3 mr-1" />
                 Yeni Banka Ekle
@@ -254,42 +254,54 @@ export default function BankCardManagement() {
         </div>
 
         {/* Statistics Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3 mb-4">
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Toplam Banka</p>
-              <p className="text-lg font-semibold text-gray-900">{banks.length}</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+          {/* Toplam Banka */}
+          <div className="bg-white rounded border p-3">
+            <div className="flex items-center">
+              <div className="p-1.5 bg-slate-100 rounded mr-3">
+                <Banknote className="w-4 h-4 text-slate-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-600">Toplam Banka</p>
+                <p className="text-lg font-semibold text-gray-900">{banks.length}</p>
+              </div>
             </div>
           </div>
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Aktif Banka</p>
-              <p className="text-lg font-semibold text-green-600">
-                {banks.filter(b => b.isActive).length}
-              </p>
+
+          {/* Aktif Banka */}
+          <div className="bg-white rounded border p-3">
+            <div className="flex items-center">
+              <div className="p-1.5 bg-emerald-100 rounded mr-3">
+                <CheckCircle className="w-4 h-4 text-emerald-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-600">Aktif Banka</p>
+                <p className="text-lg font-semibold text-gray-900">
+                  {banks.filter(b => b.isActive).length}
+                </p>
+              </div>
             </div>
           </div>
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Pasif Banka</p>
-              <p className="text-lg font-semibold text-red-600">
-                {banks.filter(b => !b.isActive).length}
-              </p>
-            </div>
-          </div>
-          <div className="bg-white p-3 rounded-lg shadow-sm border border-gray-100 md:col-span-2">
-            <div className="text-center">
-              <p className="text-xs text-gray-500 mb-1">Farklı Şehirde Banka</p>
-              <p className="text-lg font-semibold text-gray-900">
-                {new Set(banks.map(b => b.bankCityId)).size}
-              </p>
+
+          {/* Pasif Banka */}
+          <div className="bg-white rounded border p-3">
+            <div className="flex items-center">
+              <div className="p-1.5 bg-red-100 rounded mr-3">
+                <AlertCircle className="w-4 h-4 text-red-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-600">Pasif Banka</p>
+                <p className="text-lg font-semibold text-gray-900">
+                  {banks.filter(b => !b.isActive).length}
+                </p>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Filters */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="bg-white rounded border p-4 mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               <input
@@ -300,20 +312,11 @@ export default function BankCardManagement() {
                 className="w-full pl-10 pr-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
               />
             </div>
-            <select
-              value={selectedCityId}
-              onChange={(e) => setSelectedCityId(e.target.value)}
-              className="px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500"
-            >
-              <option value="">Tüm Şehirler</option>
-              {bankCities.map(city => (
-                <option key={city.cityId} value={city.cityId}>{city.cityName}</option>
-              ))}
-            </select>
+
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500"
+              className="px-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
             >
               <option value="">Tüm Durumlar</option>
               <option value="ACTIVE">Aktif</option>
@@ -322,105 +325,65 @@ export default function BankCardManagement() {
           </div>
         </div>
 
-        {/* Results Summary */}
-        <div className="bg-white rounded-lg shadow-sm p-3 mb-4">
-          <div className="flex justify-between items-center text-sm text-gray-600">
-            <span>
-              {filteredBanks.length} banka bulundu
-              {searchTerm && ` (${searchTerm} için arama sonucu)`}
-            </span>
-          </div>
-        </div>
-
         {/* Content Area */}
         {viewMode === 'cards' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mb-4">
             {filteredBanks.map((bank) => (
-              <div key={bank.bankId} className="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-                {/* Card Header */}
-                <div className="p-4 border-b border-gray-100">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center space-x-2">
-                        <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center">
-                          <Building2 className="w-5 h-5 text-gray-600" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-medium text-gray-900">
-                            {bank.bankName}
-                          </h3>
-                          <p className="text-xs text-gray-500">#{bank.bankCode}</p>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex space-x-1">
-                      <button
-                        onClick={() => handleEdit(bank)}
-                        className="p-1.5 text-gray-400 hover:text-slate-600 hover:bg-slate-50 rounded"
-                      >
-                        <Edit className="w-3 h-3" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(bank.bankId)}
-                        className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
+              <div
+                key={bank.bankId}
+                className="bg-white rounded border hover:shadow-sm transition-shadow p-3"
+              >
+                <div className="flex justify-between items-start mb-3">
+                  <div className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
+                    Banka Kartı
+                  </div>
+                  <div className="flex space-x-1">
+                    <button
+                      onClick={() => handleEdit(bank)}
+                      className="text-gray-500 hover:text-gray-700 disabled:opacity-50"
+                    >
+                      <Edit className="w-3 h-3" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(bank.bankId)}
+                      className="text-red-600 hover:text-red-800 disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
                   </div>
                 </div>
 
-                {/* Card Body */}
-                <div className="p-4 space-y-3">
-                  <div className="flex items-center justify-between text-xs text-gray-500">
-                    <div className="flex items-center space-x-1">
-                      <Building2 className="w-3 h-3 text-gray-400" />
-                      <span>Şube:</span>
-                    </div>
-                    <span>{bank.bankbranchName} ({bank.bankbranchCode})</span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-gray-500">
-                    <div className="flex items-center space-x-1">
-                      <Building2 className="w-3 h-3 text-gray-400" />
-                      <span>Şehir:</span>
-                    </div>
-                    <span>{bank.bankCityName || 'Bilinmiyor'} ({bank.bankcityCode})</span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-gray-500">
-                    <div className="flex items-center space-x-1">
-                      <Building2 className="w-3 h-3 text-gray-400" />
-                      <span>Şirket:</span>
-                    </div>
-                    <span>{bank.companyName} ({bank.companyId})</span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-gray-500">
-                    <div className="flex items-center space-x-1">
-                      <Building2 className="w-3 h-3 text-gray-400" />
-                      <span>Şube:</span>
-                    </div>
-                    <span>{bank.branchName} ({bank.branchId})</span>
-                  </div>
-                  {bank.subMenuName && (
-                    <div className="flex items-center justify-between text-xs text-gray-500">
-                      <div className="flex items-center space-x-1">
-                        <Hash className="w-3 h-3 text-gray-400" />
-                        <span>Alt Menü:</span>
-                      </div>
-                      <span>{bank.subMenuName} ({bank.subMenuId})</span>
-                    </div>
-                  )}
+                <div className="mb-3">
+                  <p className="text-xs text-gray-500 font-mono mb-1">#{bank.bankCode}</p>
+                  <h3 className="font-medium text-gray-900 text-sm leading-tight">
+                    {bank.bankName}
+                  </h3>
                 </div>
 
-                {/* Card Footer */}
-                <div className="px-4 py-3 border-t border-gray-100 bg-gray-50 rounded-b-lg">
-                  <div className="flex justify-between items-center">
-                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${bank.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                <div className="space-y-1 mb-3">
+                  {/* Şube */}
+                  <div className="text-xs text-gray-600">
+                    Şube: {bank.bankbranchName} ({bank.bankbranchCode})
+                  </div>
+
+                  {/* Durum */}
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-600">Durum:</span>
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${
+                        bank.isActive
+                          ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                          : 'bg-red-100 text-red-700 border-red-200'
+                      }`}
+                    >
                       {bank.isActive ? 'Aktif' : 'Pasif'}
                     </span>
-                    <span className="text-xs text-gray-500">
-                      {new Date(bank.creationDate).toLocaleDateString('tr-TR')}
-                    </span>
                   </div>
+                </div>
+
+                {/* Oluşturma Tarihi */}
+                <div className="text-xs text-gray-500 border-t pt-2">
+                  <p>{new Date(bank.creationDate).toLocaleDateString('tr-TR')}</p>
                 </div>
               </div>
             ))}
@@ -430,7 +393,7 @@ export default function BankCardManagement() {
         {/* Table View */}
         {viewMode === 'table' && (
           <>
-            <div className="bg-white rounded-lg shadow overflow-hidden mb-6">
+            <div className="bg-white rounded border overflow-hidden mb-4">
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-gray-200">
                   <thead className="bg-gray-50">
@@ -484,16 +447,11 @@ export default function BankCardManagement() {
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-gray-900">
                             <div className="mb-1">
-                              Şirket: {bank.companyName} ({bank.companyId})
+                              Şirket: {bank.companyName}
                             </div>
                             <div className="mb-1 text-gray-500">
-                              Şube: {bank.branchName} ({bank.branchId})
+                              Şube: {bank.branchName}
                             </div>
-                            {bank.subMenuName && (
-                              <div className="text-xs text-gray-500">
-                                Alt Menü: {bank.subMenuName} ({bank.subMenuId})
-                              </div>
-                            )}
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">

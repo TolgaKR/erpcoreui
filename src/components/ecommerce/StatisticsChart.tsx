@@ -14,6 +14,12 @@ export default function StatisticsChart() {
       fontFamily: "Outfit, sans-serif",
       height: 310,
       type: "line", // Set the chart type to 'line'
+      animations: {
+        enabled: false, // Dev'de reflow/CPU yükünü azaltır
+      },
+      zoom: {
+        enabled: false,
+      },
       toolbar: {
         show: false, // Hide chart toolbar
       },

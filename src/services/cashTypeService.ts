@@ -1,7 +1,7 @@
 import axiosInstance from '../config/axiosConfig';
 import { CashTypeRequestDto, CashTypeResponseDto } from '../types/cashType';
 
-const API_URL = '/api/cash-types';
+const API_URL = '/v1/cash-types';
 
 export const CashTypeService = {
   // Belirli bir şirkete ait tüm kasa tipi kartlarını getirir.

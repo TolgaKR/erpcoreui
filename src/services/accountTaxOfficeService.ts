@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { AccountTaxOfficeResponseDto } from '../types/accountTaxOffice';
 
-const API_URL = 'http://localhost:8082/api/accounttaxoffice';
+const API_URL = '/v1/accounttaxoffice';
 
 export const AccountTaxOfficeService = {
   getAllAccountTaxOffices: async (companyId: string, branchId: string): Promise<AccountTaxOfficeResponseDto[]> => {

@@ -1,7 +1,8 @@
 import axiosInstance from '../config/axiosConfig';
 import { StockCategoryRequestDto, StockCategoryResponseDto } from '../types/stockCategory';
+import { apiRequestWithHeaders } from './api';
 
-const API_URL = '/api/v1/stock-categories';
+const API_URL = '/v1/stock-categories';
 
 export const StockCategoryService = {
   // Tüm stok kategorilerini getirir
@@ -29,11 +30,11 @@ export const StockCategoryService = {
   },
 
   // Yeni stok kategorisi oluşturur
-  createStockCategory: async (category: StockCategoryRequestDto, userId: string): Promise<StockCategoryResponseDto> => {
+  createStockCategory: async (category: StockCategoryRequestDto, companyId?: string): Promise<StockCategoryResponseDto> => {
     try {
-      const headers: Record<string, string> = { userId };
-      if (category.companyId) {
-        headers.companyId = category.companyId;
+      const headers: Record<string, string> = {};
+      if (companyId || category.companyId) {
+        headers.companyId = companyId || category.companyId!;
       }
       const response = await axiosInstance.post<StockCategoryResponseDto>(API_URL, category, { headers });
       return response.data;
@@ -44,11 +45,11 @@ export const StockCategoryService = {
   },
 
   // Mevcut stok kategorisini günceller
-  updateStockCategory: async (categoryId: string, category: StockCategoryRequestDto, userId: string): Promise<StockCategoryResponseDto> => {
+  updateStockCategory: async (categoryId: string, category: StockCategoryRequestDto, companyId?: string): Promise<StockCategoryResponseDto> => {
     try {
-      const headers: Record<string, string> = { userId };
-      if (category.companyId) {
-        headers.companyId = category.companyId;
+      const headers: Record<string, string> = {};
+      if (companyId || category.companyId) {
+        headers.companyId = companyId || category.companyId!;
       }
       const response = await axiosInstance.put<StockCategoryResponseDto>(`${API_URL}/${categoryId}`, category, { headers });
       return response.data;

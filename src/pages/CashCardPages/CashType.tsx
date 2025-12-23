@@ -5,7 +5,7 @@ import {
 import CashTypeModal from '../../modals/cashType/CashTypeModal';
 import { CashTypeResponseDto, CashTypeRequestDto } from '../../types/cashType';
 import { CashTypeService } from '../../services/cashTypeService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -471,11 +471,11 @@ const CashTypePage: React.FC = () => {
                     </div>
                     <div className="flex items-center text-xs text-gray-600">
                       <Building2 className="w-3 h-3 mr-1" />
-                      <span>Şube: {cashType.branchName} ({cashType.branchId})</span>
+                      <span>Şube: {cashType.branchName}</span>
                     </div>
                     <div className="flex items-center text-xs text-gray-600">
                       <Hash className="w-3 h-3 mr-1" />
-                      <span>Şirket: {cashType.companyName} ({cashType.companyId})</span>
+                      <span>Şirket: {cashType.companyName}</span>
                     </div>
                     <div className="flex items-center text-xs text-gray-600">
                       <User className="w-3 h-3 mr-1" />
@@ -544,11 +544,11 @@ const CashTypePage: React.FC = () => {
                           <div className="text-xs text-gray-900">
                             <div className="flex items-center mb-1">
                               <Building2 className="w-3 h-3 mr-1 text-gray-400" />
-                              Şube: {cashType.branchName} ({cashType.branchId})
+                              Şube: {cashType.branchName}
                             </div>
                             <div className="flex items-center">
                               <Hash className="w-3 h-3 mr-1 text-gray-400" />
-                              Şirket: {cashType.companyName} ({cashType.companyId})
+                              Şirket: {cashType.companyName}
                             </div>
                           </div>
                         </td>

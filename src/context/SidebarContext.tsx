@@ -24,7 +24,16 @@ export const SidebarContext = createContext<SidebarContextType | undefined>(unde
 export const SidebarProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [isExpanded, setIsExpanded] = useState(true);
+  // 🎯 POS Modu kontrolü: URL'de ?mode=pos varsa sidebar kapalı başlasın
+  const isPOSMode = () => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      return urlParams.get('mode') === 'pos';
+    }
+    return false;
+  };
+
+  const [isExpanded, setIsExpanded] = useState(!isPOSMode()); // POS modunda kapalı
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [isHovered, setIsHovered] = useState(false);

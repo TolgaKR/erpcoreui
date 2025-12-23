@@ -13,8 +13,6 @@ export interface AuthRegisterRequestDto {
   companyId: string;
   branchId: string;
   userDepartmentId: string;
-  userRoleId: string;
-  subMenuId: string;
 }
 
 // Auth Response DTOs
@@ -24,6 +22,8 @@ export interface AuthLoginResponseDto {
   username: string;
   branchId: string;
   companyId: string;
+  role?: 'ADMIN' | 'USER';
+  authorizedMenuCodes: string[];
 }
 
 export interface AuthRegisterResponseDto {
@@ -36,17 +36,27 @@ export interface AuthRegisterResponseDto {
   companyId: string;
   branchId: string;
   userDepartmentId: string;
-  userRoleId: string;
-  subMenuId: string;
   createdUserId: string;
   creationDate: string;
   updatedUserId: string;
   updateDate: string;
 }
 
+// JWT Response DTO
+export interface JwtResponseDto {
+  token: string;
+  userId: string;
+  username: string;
+  branchId: string;
+  companyId: string;
+  role?: 'ADMIN' | 'USER';
+  authorizedMenuCodes: string[];
+}
+
 // Frontend User Type
 export interface User {
   id: string;
+  userId?: string; // Alias for id
   username: string;
   userName: string;
   userSurname: string;
@@ -56,7 +66,8 @@ export interface User {
   companyId: string;
   branchId: string;
   userDepartmentId: string;
-  userRoleId: string;
-  subMenuId: string;
+  department?: string; // Department name
   token?: string;
+  role?: 'ADMIN' | 'USER';
+  authorizedMenuCodes: string[];
 } 

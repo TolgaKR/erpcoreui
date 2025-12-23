@@ -327,27 +327,23 @@ const BankModal: React.FC<BankModalProps> = ({
                     )}
                   </div>
                 </div>
-              </div>
 
-              {/* Status Settings */}
-              <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
-                <div className="flex items-center space-x-2 mb-4">
-                  <div className="p-1.5 bg-gray-200 rounded-lg">
-                    <Hash className="w-4 h-4 text-gray-600" />
-                  </div>
-                  <h4 className="text-sm font-semibold text-gray-900">Durum Ayarları</h4>
-                </div>
-                <div className="flex space-x-6">
-                  <label className="flex items-center">
-                    <input
-                      type="checkbox"
-                      name="isActive"
-                      checked={formData.isActive}
-                      onChange={handleChange}
-                      className="h-4 w-4 text-slate-600 focus:ring-slate-500 border-gray-300 rounded"
-                    />
-                    <span className="ml-2 text-xs text-gray-700">Aktif</span>
+                {/* Durum - Banka Bilgileri içinde, seçilebilir */}
+                <div className="mt-4 space-y-1">
+                  <label className="block text-xs font-medium text-gray-700">
+                    Durum <span className="text-red-500">*</span>
                   </label>
+                  <select
+                    name="isActive"
+                    value={formData.isActive ? 'true' : 'false'}
+                    onChange={(e) =>
+                      setFormData(prev => ({ ...prev, isActive: e.target.value === 'true' }))
+                    }
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-slate-500 focus:border-slate-500 transition-colors"
+                  >
+                    <option value="true">Aktif</option>
+                    <option value="false">Pasif</option>
+                  </select>
                 </div>
               </div>
             </form>

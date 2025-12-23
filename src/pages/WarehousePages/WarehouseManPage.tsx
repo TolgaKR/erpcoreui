@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Plus, Search, Edit, Trash2, Warehouse, Download, AlertCircle, CheckCircle
+  Plus, Search, Edit, Trash2, Download, AlertCircle, CheckCircle, Package, Filter, X
 } from 'lucide-react';
 import WarehouseModal from '../../modals/warehouse/WarehouseModal';
 import { WarehouseResponseDto, WarehouseRequestDto } from '../../types/warehouse';
@@ -13,7 +13,7 @@ import { WarehouseTypeService } from '../../services/warehouseTypeService';
 import { AdressCountryService } from '../../services/adressCountryService';
 import { AdressCityService } from '../../services/adressCityService';
 import { AdressTownService } from '../../services/adressTownService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -30,7 +30,6 @@ const WarehouseManagement: React.FC = () => {
   const [filteredWarehouses, setFilteredWarehouses] = useState<WarehouseResponseDto[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedTypeId, setSelectedTypeId] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingWarehouse, setEditingWarehouse] = useState<WarehouseResponseDto | null>(null);
@@ -126,15 +125,14 @@ const WarehouseManagement: React.FC = () => {
         warehouse.warehouseName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         warehouse.warehouseCode.toLowerCase().includes(searchTerm.toLowerCase());
       
-      const matchesType = !selectedTypeId || warehouse.warehouseTypeId === selectedTypeId;
       const matchesStatus = !selectedStatus ||
         (selectedStatus === 'ACTIVE' && warehouse.isActive) ||
         (selectedStatus === 'INACTIVE' && !warehouse.isActive);
 
-      return matchesSearch && matchesType && matchesStatus;
+      return matchesSearch && matchesStatus;
     });
     setFilteredWarehouses(filtered);
-  }, [searchTerm, selectedTypeId, selectedStatus, warehouses]);
+  }, [searchTerm, selectedStatus, warehouses]);
 
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
   const currentItems = filteredWarehouses.slice(startIndex, startIndex + ITEMS_PER_PAGE);
@@ -282,329 +280,280 @@ const WarehouseManagement: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Depo Yönetimi</h1>
-          <p className="text-gray-600 dark:text-gray-400">Depolarınızı görüntüleyin ve yönetin</p>
-        </div>
-        <button
-          onClick={() => {
-            setEditingWarehouse(null);
-            setCities([]);
-            setTowns([]);
-            setIsModalOpen(true);
-          }}
-          disabled={isLoading}
-          className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium"
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Yeni Depo Ekle
-        </button>
-      </div>
+    <div className="min-h-screen bg-gray-50 p-4">
+      <div className="max-w-7xl mx-auto">
+        {/* Notification */}
+        {notification && (
+          <div className={`fixed top-4 right-4 z-50 p-3 rounded border shadow-lg text-sm transition-all ${
+            notification.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-red-50 border-red-200 text-red-800'
+          }`}>
+            <div className="flex items-center">
+              {notification.type === 'success' ? (
+                <CheckCircle className="w-4 h-4 mr-2" />
+              ) : (
+                <AlertCircle className="w-4 h-4 mr-2" />
+              )}
+              <span>{notification.message}</span>
+              <button onClick={() => setNotification(null)} className="ml-2 text-gray-500 hover:text-gray-700">
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          </div>
+        )}
 
-      {/* Notification */}
-      {notification && (
-        <div className={`p-4 rounded-lg flex items-center ${
-          notification.type === 'success' 
-            ? 'bg-green-50 text-green-800 border border-green-200' 
-            : 'bg-red-50 text-red-800 border border-red-200'
-        }`}>
-          {notification.type === 'success' ? (
-            <CheckCircle className="w-5 h-5 mr-2" />
-          ) : (
-            <AlertCircle className="w-5 h-5 mr-2" />
-          )}
-          {notification.message}
+        {/* Header */}
+        <div className="bg-white rounded border p-4 mb-4">
+          <div className="flex justify-between items-center">
+            <div>
+              <h1 className="text-lg font-semibold text-gray-900">Depo Yönetimi</h1>
+              <p className="text-sm text-gray-600 mt-0.5">Depolarınızı görüntüleyin ve yönetin</p>
+            </div>
+            <div className="flex space-x-2">
+              <div className="flex border rounded">
+                <button
+                  onClick={() => setViewMode('cards')}
+                  className={`px-3 py-1.5 text-xs font-medium ${
+                    viewMode === 'cards' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  Kart
+                </button>
+                <button
+                  onClick={() => setViewMode('table')}
+                  className={`px-3 py-1.5 text-xs font-medium ${
+                    viewMode === 'table' ? 'bg-slate-600 text-white' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  Tablo
+                </button>
+              </div>
+              <button
+                onClick={exportData}
+                disabled={isLoading}
+                className="inline-flex items-center px-3 py-1.5 border rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+              >
+                <Download className="w-3 h-3 mr-1" />
+                CSV
+              </button>
+              <button
+                onClick={() => {
+                  setEditingWarehouse(null);
+                  setCities([]);
+                  setTowns([]);
+                  setIsModalOpen(true);
+                }}
+                disabled={isLoading}
+                className="inline-flex items-center px-3 py-1.5 border-transparent rounded text-xs font-medium text-white bg-slate-600 hover:bg-slate-700 disabled:opacity-50"
+              >
+                <Plus className="w-3 h-3 mr-1" />
+                Yeni Depo Ekle
+              </button>
+            </div>
+          </div>
         </div>
-      )}
 
-      {/* Statistics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-slate-100 dark:bg-slate-700 rounded-lg">
-              <Warehouse className="w-5 h-5 text-slate-600 dark:text-slate-200" />
+        {/* Statistics Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+          <div className="bg-white rounded border p-3">
+            <div className="flex items-center">
+              <div className="p-1.5 bg-slate-100 rounded mr-3">
+                <Package className="w-4 h-4 text-slate-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-600">Toplam</p>
+                <p className="text-lg font-semibold text-gray-900">{warehouses.length}</p>
+              </div>
             </div>
-            <div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Toplam Depo</p>
-              <p className="text-xl font-semibold text-gray-900 dark:text-white">{warehouses.length}</p>
+          </div>
+          <div className="bg-white rounded border p-3">
+            <div className="flex items-center">
+              <div className="p-1.5 bg-emerald-100 rounded mr-3">
+                <CheckCircle className="w-4 h-4 text-emerald-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-600">Aktif</p>
+                <p className="text-lg font-semibold text-gray-900">
+                  {warehouses.filter(wh => wh.isActive).length}
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="bg-white rounded border p-3">
+            <div className="flex items-center">
+              <div className="p-1.5 bg-red-100 rounded mr-3">
+                <AlertCircle className="w-4 h-4 text-red-600" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-600">Pasif</p>
+                <p className="text-lg font-semibold text-gray-900">
+                  {warehouses.filter(wh => !wh.isActive).length}
+                </p>
+              </div>
             </div>
           </div>
         </div>
-        <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-green-100 dark:bg-green-700 rounded-lg">
-              <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-200" />
-            </div>
-            <div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Aktif Depo</p>
-              <p className="text-xl font-semibold text-green-600">{warehouses.filter(wh => wh.isActive).length}</p>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-red-100 dark:bg-red-700 rounded-lg">
-              <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-200" />
-            </div>
-            <div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Pasif Depo</p>
-              <p className="text-xl font-semibold text-red-600">{warehouses.filter(wh => !wh.isActive).length}</p>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-blue-100 dark:bg-blue-700 rounded-lg">
-              <Warehouse className="w-5 h-5 text-blue-600 dark:text-blue-200" />
-            </div>
-            <div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Depo Tipi</p>
-              <p className="text-xl font-semibold text-gray-900 dark:text-white">{warehouseTypes.length}</p>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      {/* Filters and View Mode */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="relative md:col-span-2">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-            <input
-              type="text"
-              placeholder="Depo kodu, adı ile ara..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-            />
-          </div>
-          
-          <select
-            value={selectedTypeId}
-            onChange={(e) => setSelectedTypeId(e.target.value)}
-            className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-          >
-            <option value="">Tüm Depo Tipleri</option>
-            {warehouseTypes.map(type => (
-              <option key={type.warehouseTypeId} value={type.warehouseTypeId}>{type.typeName}</option>
-            ))}
-          </select>
-
-          <select
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-          >
-            <option value="">Tüm Durumlar</option>
-            <option value="ACTIVE">Aktif</option>
-            <option value="INACTIVE">Pasif</option>
-          </select>
-        </div>
-        <div className="flex justify-between items-center mt-4">
-          <div className="text-sm text-gray-600 dark:text-gray-400">
-            <span className="font-medium">{filteredWarehouses.length}</span> depo bulundu
-          </div>
-          <div className="flex space-x-2">
-            <button
-              onClick={() => setViewMode('cards')}
-              className={`px-3 py-2 rounded-lg text-sm font-medium ${
-                viewMode === 'cards' 
-                  ? 'bg-blue-600 text-white' 
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300'
-              }`}
+        {/* Filters */}
+        <div className="bg-white rounded border p-4 mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <input
+                type="text"
+                placeholder="Depo kodu, adı ile ara..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
+              />
+            </div>
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="px-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
             >
-              Kartlar
-            </button>
-            <button
-              onClick={() => setViewMode('table')}
-              className={`px-3 py-2 rounded-lg text-sm font-medium ${
-                viewMode === 'table' 
-                  ? 'bg-blue-600 text-white' 
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300'
-              }`}
-            >
-              Tablo
-            </button>
-            <button
-              onClick={exportData}
-              className="px-3 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium inline-flex items-center"
-            >
-              <Download className="w-4 h-4 mr-1" />
-              CSV
-            </button>
+              <option value="">Tüm Durumlar</option>
+              <option value="ACTIVE">Aktif</option>
+              <option value="INACTIVE">Pasif</option>
+            </select>
           </div>
         </div>
-      </div>
 
-      {/* Content Area */}
-      {isLoading ? (
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-        </div>
-      ) : filteredWarehouses.length === 0 ? (
-        <div className="text-center py-12 bg-white dark:bg-gray-800 rounded-lg shadow-sm">
-          <Warehouse className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">Depo bulunamadı</h3>
-          <p className="text-gray-600 dark:text-gray-400 mb-4">
-            {searchTerm ? 'Arama kriterlerinize uygun depo bulunamadı.' : 'Henüz depo eklenmemiş.'}
-          </p>
-          <button
-            onClick={() => {
-              setEditingWarehouse(null);
-              setCities([]);
-              setTowns([]);
-              setIsModalOpen(true);
-            }}
-            className="inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors"
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            İlk Depoyu Ekle
-          </button>
-        </div>
-      ) : (
-        <>
-          {/* Cards View */}
-          {viewMode === 'cards' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {/* Content */}
+        {isLoading ? (
+          <div className="bg-white rounded-lg border p-12 text-center shadow-sm">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-slate-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Veriler yükleniyor...</p>
+          </div>
+        ) : filteredWarehouses.length === 0 ? (
+          <div className="bg-white rounded-lg border p-12 text-center shadow-sm">
+            <div className="text-gray-400 mb-4">
+              <Package className="w-16 h-16 mx-auto" />
+            </div>
+            <h3 className="text-lg font-medium text-gray-900 mb-2">Depo bulunamadı</h3>
+            <p className="text-gray-600 mb-6">
+              {searchTerm ? 'Arama kriterlerinize uygun depo bulunamadı.' : 'Henüz depo eklenmemiş.'}
+            </p>
+            <button
+              onClick={() => {
+                setEditingWarehouse(null);
+                setCities([]);
+                setTowns([]);
+                setIsModalOpen(true);
+              }}
+              className="inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium text-white bg-slate-600 hover:bg-slate-700 transition-colors"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              İlk Depoyu Ekle
+            </button>
+          </div>
+        ) : viewMode === 'cards' ? (
+          <>
+            {/* Cards View */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mb-4">
               {currentItems.map((warehouse) => (
-                <div key={warehouse.warehouseId} className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center space-x-3">
-                      <div className="p-2 bg-blue-100 dark:bg-blue-900 rounded-lg">
-                        <Warehouse className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                          {warehouse.warehouseName}
-                        </h3>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">#{warehouse.warehouseCode}</p>
-                      </div>
-                    </div>
+                <div key={warehouse.warehouseId} className="bg-white rounded border hover:shadow-sm transition-shadow p-3">
+                  <div className="flex justify-between items-start mb-2">
+                    <span className="px-2 py-0.5 rounded text-xs font-medium border bg-slate-100 text-slate-700 border-slate-200">
+                      Depo
+                    </span>
                     <div className="flex space-x-1">
                       <button
                         onClick={() => handleEdit(warehouse)}
-                        className="p-1 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400"
+                        disabled={isLoading}
+                        className="text-slate-600 hover:text-slate-800 disabled:opacity-50"
                       >
-                        <Edit className="w-4 h-4" />
+                        <Edit className="w-3 h-3" />
                       </button>
                       <button
                         onClick={() => handleDelete(warehouse.warehouseId)}
-                        className="p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400"
+                        disabled={isLoading}
+                        className="text-red-600 hover:text-red-800 disabled:opacity-50"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3 h-3" />
                       </button>
                     </div>
                   </div>
                   
-                  <div className="space-y-2">
-                    <div className="flex justify-between">
-                      <span className="text-sm text-gray-600 dark:text-gray-400">Durum:</span>
-                      <span className={`text-sm font-medium ${
-                        warehouse.isActive ? 'text-green-600' : 'text-red-600'
-                      }`}>
-                        {warehouse.isActive ? 'Aktif' : 'Pasif'}
-                      </span>
+                  <div className="space-y-1.5 mb-2">
+                    <div className="text-xs text-gray-500">
+                      <span className="font-medium text-gray-700">Depo Kodu:</span> {warehouse.warehouseCode || 'N/A'}
                     </div>
-                    {warehouse.warehouseTypeName && (
-                      <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400">
-                        <span>Tip:</span>
-                        <span className="font-medium text-gray-900 dark:text-white">{warehouse.warehouseTypeName}</span>
-                      </div>
-                    )}
-                    {warehouse.warehouseCityName && (
-                      <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400">
-                        <span>Şehir:</span>
-                        <span className="font-medium text-gray-900 dark:text-white">{warehouse.warehouseCityName}</span>
-                      </div>
-                    )}
-                    {warehouse.warehouseAddress && (
-                      <div className="text-sm text-gray-600 dark:text-gray-400">
-                        <span>Adres:</span>
-                        <p className="font-medium text-gray-900 dark:text-white mt-1 line-clamp-2">{warehouse.warehouseAddress}</p>
-                      </div>
-                    )}
+                    <h3 className="font-medium text-gray-900 text-sm">{warehouse.warehouseName || 'İsimsiz'}</h3>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t pt-2">
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${
+                      warehouse.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-red-100 text-red-700 border-red-200'
+                    }`}>
+                      {warehouse.isActive ? 'Aktif' : 'Pasif'}
+                    </span>
+                    <span className="text-xs text-gray-500">
+                      {warehouse.warehouseCityName || '-'}
+                    </span>
                   </div>
                 </div>
               ))}
             </div>
-          )}
-
-          {/* Table View */}
-          {viewMode === 'table' && (
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
+          </>
+        ) : (
+          <>
+            {/* Table View */}
+            <div className="bg-white rounded border overflow-hidden mb-4">
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                  <thead className="bg-gray-50 dark:bg-gray-700">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-50">
                     <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                        Depo Kodu
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Depo Bilgisi
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                        Depo Adı
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Tip & Şehir
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                        Tip
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                        Şehir
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Durum
                       </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                         İşlemler
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                  <tbody className="bg-white divide-y divide-gray-200">
                     {currentItems.map((warehouse) => (
-                      <tr key={warehouse.warehouseId} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="flex items-center">
-                            <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mr-3">
-                              <Warehouse className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                            </div>
-                            <div className="text-sm font-medium text-gray-900 dark:text-white">
-                              {warehouse.warehouseCode}
-                            </div>
-                          </div>
+                      <tr key={warehouse.warehouseId} className="hover:bg-gray-50">
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="text-sm font-medium text-gray-900">{warehouse.warehouseCode}</div>
+                          <div className="text-xs text-gray-500">{warehouse.warehouseName}</div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm text-gray-900 dark:text-white">{warehouse.warehouseName}</div>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">{warehouse.warehouseTypeName || '-'}</div>
+                          <div className="text-xs text-gray-500">{warehouse.warehouseCityName || '-'}</div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm text-gray-900 dark:text-white">{warehouse.warehouseTypeName || '-'}</div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm text-gray-900 dark:text-white">{warehouse.warehouseCityName || '-'}</div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${
                             warehouse.isActive 
-                              ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' 
-                              : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                              ? 'bg-emerald-100 text-emerald-700 border-emerald-200' 
+                              : 'bg-red-100 text-red-700 border-red-200'
                           }`}>
                             {warehouse.isActive ? 'Aktif' : 'Pasif'}
                           </span>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                          <div className="flex justify-end space-x-2">
-                            <button
-                              onClick={() => handleEdit(warehouse)}
-                              className="text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300"
-                            >
-                              <Edit className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(warehouse.warehouseId)}
-                              className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
+                        <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
+                          <button
+                            onClick={() => handleEdit(warehouse)}
+                            disabled={isLoading}
+                            className="text-slate-600 hover:text-slate-800 mr-2 disabled:opacity-50"
+                          >
+                            <Edit className="w-3 h-3" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(warehouse.warehouseId)}
+                            disabled={isLoading}
+                            className="text-red-600 hover:text-red-800 disabled:opacity-50"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -612,59 +561,59 @@ const WarehouseManagement: React.FC = () => {
                 </table>
               </div>
             </div>
-          )}
-        </>
-      )}
+          </>
+        )}
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow px-4 py-3">
-          <div className="flex items-center justify-between">
-            <div className="text-xs text-gray-700 dark:text-gray-400">
-              <span className="font-medium">{(currentPage - 1) * ITEMS_PER_PAGE + 1}</span> - <span className="font-medium">{Math.min(currentPage * ITEMS_PER_PAGE, filteredWarehouses.length)}</span> arası,
-              toplam <span className="font-medium">{filteredWarehouses.length}</span> kayıt
-            </div>
-            <div className="flex space-x-1">
-              <button
-                onClick={() => setCurrentPage((prev: number) => Math.max(prev - 1, 1))}
-                disabled={currentPage === 1}
-                className="px-3 py-1.5 border border-gray-300 rounded-lg text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-600"
-              >
-                Önceki
-              </button>
-              <span className="px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300">
-                {currentPage} / {totalPages}
-              </span>
-              <button
-                onClick={() => setCurrentPage((prev: number) => Math.min(prev + 1, totalPages))}
-                disabled={currentPage === totalPages}
-                className="px-3 py-1.5 border border-gray-300 rounded-lg text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-600"
-              >
-                Sonraki
-              </button>
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="bg-white rounded border p-3">
+            <div className="flex items-center justify-between">
+              <div className="text-xs text-gray-700">
+                <span className="font-medium">{(currentPage - 1) * ITEMS_PER_PAGE + 1}</span> - <span className="font-medium">{Math.min(currentPage * ITEMS_PER_PAGE, filteredWarehouses.length)}</span> arası,
+                toplam <span className="font-medium">{filteredWarehouses.length}</span> kayıt
+              </div>
+              <div className="flex space-x-1">
+                <button
+                  onClick={() => setCurrentPage((prev: number) => Math.max(prev - 1, 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1.5 border rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Önceki
+                </button>
+                <span className="px-3 py-1.5 text-xs font-medium text-gray-700">
+                  {currentPage} / {totalPages}
+                </span>
+                <button
+                  onClick={() => setCurrentPage((prev: number) => Math.min(prev + 1, totalPages))}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1.5 border rounded text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Sonraki
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Modal */}
-      <WarehouseModal
-        open={isModalOpen}
-        onClose={resetForm}
-        onSubmit={handleSubmit}
-        initialData={editingWarehouse}
-        loading={isLoading}
-        errors={formErrors}
-        warehouseTypes={warehouseTypes}
-        countries={countries}
-        cities={cities}
-        towns={towns}
-        onCountryChange={handleCountryChange}
-        onCityChange={handleCityChange}
-        companyId={companyId}
-        branchId={branchId}
-        branchCode={branchCode}
-      />
+        {/* Modal */}
+        <WarehouseModal
+          open={isModalOpen}
+          onClose={resetForm}
+          onSubmit={handleSubmit}
+          initialData={editingWarehouse}
+          loading={isLoading}
+          errors={formErrors}
+          warehouseTypes={warehouseTypes}
+          countries={countries}
+          cities={cities}
+          towns={towns}
+          onCountryChange={handleCountryChange}
+          onCityChange={handleCityChange}
+          companyId={companyId}
+          branchId={branchId}
+          branchCode={branchCode}
+        />
+      </div>
     </div>
   );
 };

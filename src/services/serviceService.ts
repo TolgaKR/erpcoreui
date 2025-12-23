@@ -5,6 +5,8 @@ const API_URL = '/v1/service-cards';
 
 export interface ServiceCardResponse {
   serviceId: string;
+  id?: string; // Alias for serviceId
+  serviceCardId?: string; // Alternative ID field
   serviceCode: string;
   serviceName: string;
   unitId: string;

@@ -12,7 +12,7 @@ import { TaxRequestDto, TaxResponseDto } from '../../types/tax';
 // import { CompanyCardResponseDto } from '../../types/company'; // Kaldırıldı
 // import { BranchResponseDto } from '../../types/branch'; // Kaldırıldı
 // import { SubMenuResponseDto } from '../../types/subMenu'; // Kaldırıldı
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -45,11 +45,10 @@ const TaxRateCard: React.FC = () => {
   const initialFormData: TaxRequestDto = {
     taxCode: '',
     taxName: '',
-    taxRate: 0,
+    taxRate: 18, // Varsayılan %18
     isActive: true,
     companyId: user?.companyId || '',
     branchId: user?.branchId || '',
-    // subMenuId kaldırıldı
   };
   const [formData, setFormData] = useState<TaxRequestDto>(initialFormData);
 
@@ -60,17 +59,19 @@ const TaxRateCard: React.FC = () => {
       const result = await getAllTaxes(user?.companyId || '');
       
       if (result.ok) {
-        console.log('✅ KDV oranları başarıyla alındı:', result.data.length, 'adet');
-        // Backend filtreleme yapmıyorsa frontend'de filtrele
-        // Kullanıcının şirketine ait kayıtları + sistem kayıtlarını (companyId null olanları) göster
-        const filteredByCompany = result.data.filter(tax => 
-          tax.companyId === user?.companyId || tax.companyId === null || tax.companyId === undefined
-        );
-        console.log('🔍 Filtrelenen KDV oranları:', filteredByCompany.length, 'adet', {
-          companySpecific: filteredByCompany.filter(t => t.companyId === user?.companyId).length,
-          systemWide: filteredByCompany.filter(t => !t.companyId).length
+        console.log('✅ Backend\'den gelen KDV oranları:', result.data.length, 'adet');
+        console.log('📦 Raw data:', result.data);
+        
+        // Backend zaten hem global hem de company-specific verileri döndürüyor
+        // Filtrelemeye gerek yok, direkt kullanıyoruz
+        console.log('🔍 KDV oranları detayı:', {
+          toplam: result.data.length,
+          companySpecific: result.data.filter(t => t.companyId === user?.companyId).length,
+          systemWide: result.data.filter(t => !t.companyId).length,
+          companyId: user?.companyId
         });
-        setTaxes(filteredByCompany);
+        
+        setTaxes(result.data); // Filtreleme kaldırıldı
       } else {
         console.error('❌ KDV oranları alınamadı:', result);
         showNotification('error', result.message || 'KDV oranları yüklenemedi');
@@ -93,9 +94,8 @@ const TaxRateCard: React.FC = () => {
     const filtered = taxes.filter(tax => {
       return (
         (tax.taxName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-         tax.taxCode.toLowerCase().includes(searchTerm.toLowerCase())) &&
-        // (selectedCompany === '' || tax.companyName === selectedCompany) && // Kaldırıldı
-        // (selectedBranch === '' || tax.branchName === selectedBranch) && // Kaldırıldı
+         tax.taxCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
+         tax.taxRate.toString().includes(searchTerm)) &&
         (selectedStatus === '' || 
          (selectedStatus === 'ACTIVE' && tax.isActive) ||
          (selectedStatus === 'INACTIVE' && !tax.isActive))
@@ -103,7 +103,7 @@ const TaxRateCard: React.FC = () => {
     });
     setFilteredTaxes(filtered);
     setCurrentPage(1);
-  }, [searchTerm, selectedStatus, taxes]); // selectedCompany ve selectedBranch kaldırıldı
+  }, [searchTerm, selectedStatus, taxes]);
 
   const totalPages = Math.ceil(filteredTaxes.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -113,10 +113,11 @@ const TaxRateCard: React.FC = () => {
   const validateForm = (): boolean => {
     const errors: FormErrors = {};
 
-    if (!((formData.taxCode || '').trim())) errors.taxCode = 'KDV kodu gereklidir';
-    if (!((formData.taxName || '').trim())) errors.taxName = 'KDV adı gereklidir';
-    if (formData.taxRate < 0 || formData.taxRate > 100) errors.taxRate = 'KDV oranı 0-100 arasında olmalıdır';
-    // companyId, branchId, subMenuId artık user context'inden geldiği için burada kontrol edilmiyor
+    if (!((formData.taxCode || '').trim())) errors.taxCode = 'Vergi kodu gereklidir';
+    if (!((formData.taxName || '').trim())) errors.taxName = 'Vergi adı gereklidir (örn: "KDV %18")';
+    if (formData.taxRate === null || formData.taxRate === undefined || formData.taxRate < 0 || formData.taxRate > 100) {
+      errors.taxRate = 'Vergi oranı 0-100 arasında olmalıdır';
+    }
 
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
@@ -143,10 +144,12 @@ const TaxRateCard: React.FC = () => {
     
     try {
       const taxData: TaxRequestDto = {
-        ...formData,
-        companyId: user?.companyId || '',
-        branchId: user?.branchId || '',
-        // subMenuId kaldırıldı
+        taxCode: formData.taxCode,
+        taxName: formData.taxName,
+        taxRate: Number(formData.taxRate),
+        isActive: formData.isActive,
+        companyId: user?.companyId,
+        branchId: user?.branchId,
       };
 
       if (editingTax) {
@@ -177,15 +180,20 @@ const TaxRateCard: React.FC = () => {
   };
 
   const handleEdit = (tax: TaxResponseDto) => {
+    // Sistem vergilerini düzenlemeye izin verme
+    if (!tax.companyId) {
+      showNotification('error', 'Sistem vergileri düzenlenemez');
+      return;
+    }
+    
     setEditingTax(tax);
     setFormData({
       taxCode: tax.taxCode,
       taxName: tax.taxName,
       taxRate: tax.taxRate,
       isActive: tax.isActive,
-      companyId: tax.companyId || user?.companyId || '', // Mevcut veriden veya user context'inden
-      branchId: tax.branchId || user?.branchId || '',   // Mevcut veriden veya user context'inden
-      // subMenuId: tax.subMenuId || user?.subMenuId || ''   // subMenuId kaldırıldı
+      companyId: tax.companyId,
+      branchId: tax.branchId,
     });
     setFormErrors({});
     setIsModalOpen(true);
@@ -227,11 +235,10 @@ const TaxRateCard: React.FC = () => {
     setFormData({
       taxCode: '',
       taxName: '',
-      taxRate: 0,
+      taxRate: 18,
       isActive: true,
       companyId: user?.companyId || '',
       branchId: user?.branchId || '',
-      // subMenuId: user?.subMenuId || '' // subMenuId kaldırıldı
     });
     setFormErrors({});
     setEditingTax(null);
@@ -240,7 +247,7 @@ const TaxRateCard: React.FC = () => {
 
   const exportData = () => {
     const csvContent = [
-      ['KDV Kodu', 'KDV Adı', 'KDV Oranı (%)', 'Şirket', 'Şube', 'Durum', 'Oluşturma Tarihi'],
+      ['Vergi Kodu', 'Vergi Adı', 'Oran (%)', 'Şirket', 'Şube', 'Durum', 'Oluşturma Tarihi'],
       ...filteredTaxes.map(t => [
         t.taxCode,
         t.taxName,
@@ -468,7 +475,7 @@ const TaxRateCard: React.FC = () => {
                 <div className="space-y-1 mb-3">
                   <div className="flex items-center text-xs text-gray-600">
                     <Building2 className="w-3 h-3 mr-1" />
-                    <span>{tax.companyName}</span>
+                    <span>{tax.companyName || 'Sistem'}</span>
                   </div>
                   <div className="flex items-center text-xs text-gray-600">
                     <span>Şube: {tax.branchName || 'Genel'}</span>
@@ -494,10 +501,10 @@ const TaxRateCard: React.FC = () => {
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      KDV Bilgisi
+                      Vergi Bilgisi
                     </th>
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      KDV Oranı
+                      Oran (%)
                     </th>
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Şirket & Şube
@@ -643,16 +650,16 @@ const TaxRateCard: React.FC = () => {
                       Temel Bilgiler
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* KDV Kodu */}
+                      {/* Vergi Kodu */}
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                          KDV Kodu <span className="text-red-500">*</span>
+                          Vergi Kodu <span className="text-red-500">*</span>
                         </label>
                         <input
                           type="text"
                           value={formData.taxCode || ''}
                           onChange={(e) => setFormData({...formData, taxCode: e.target.value})}
-                          placeholder="KDV001"
+                          placeholder="KDV18"
                           className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent transition-all ${formErrors.taxCode ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                         />
                         {formErrors.taxCode && (
@@ -663,16 +670,16 @@ const TaxRateCard: React.FC = () => {
                         )}
                       </div>
 
-                      {/* KDV Adı */}
+                      {/* Vergi Adı */}
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                          KDV Adı <span className="text-red-500">*</span>
+                          Vergi Adı <span className="text-red-500">*</span>
                         </label>
                         <input
                           type="text"
                           value={formData.taxName || ''}
                           onChange={(e) => setFormData({...formData, taxName: e.target.value})}
-                          placeholder="KDV %18, KDV %8, vb."
+                          placeholder="KDV %18, ÖTV %20, vb."
                           className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent transition-all ${formErrors.taxName ? 'border-red-500 bg-red-50' : 'border-gray-300'}`}
                         />
                         {formErrors.taxName && (
@@ -683,17 +690,17 @@ const TaxRateCard: React.FC = () => {
                         )}
                       </div>
 
-                      {/* KDV Oranı */}
+                      {/* Vergi Oranı */}
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                          KDV Oranı (%) <span className="text-red-500">*</span>
+                          Vergi Oranı (%) <span className="text-red-500">*</span>
                         </label>
                         <div className="relative">
                           <input
                             type="number"
                             min="0"
                             max="100"
-                            step="0.01"
+                            step="1"
                             value={formData.taxRate || ''}
                             onChange={(e) => setFormData({...formData, taxRate: parseFloat(e.target.value) || 0})}
                             placeholder="18"

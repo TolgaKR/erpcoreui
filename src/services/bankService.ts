@@ -5,7 +5,7 @@ export const BankService = {
   // Belirli bir şirket ve şubeye ait tüm banka kartlarını getirir.
   getAllBanksByCompanyAndBranch: async (companyId: string, branchId: string): Promise<BankResponseDto[]> => {
     try {
-      const response = await axiosInstance.get(`/api/banks/company/${companyId}/branch/${branchId}`);
+      const response = await axiosInstance.get(`/v1/banks/company/${companyId}/branch/${branchId}`);
       const data: unknown = response.data;
       if (Array.isArray(data)) return data as BankResponseDto[];
       if (Array.isArray((data as { content?: unknown[] })?.content)) return (data as { content: BankResponseDto[] }).content;
@@ -20,7 +20,7 @@ export const BankService = {
   // Belirli bir banka kartını ID'sine göre getirir.
   getBankById: async (bankId: string): Promise<BankResponseDto> => {
     try {
-      const response = await axiosInstance.get<BankResponseDto>(`/api/banks/${bankId}`);
+      const response = await axiosInstance.get<BankResponseDto>(`/v1/banks/${bankId}`);
       return response.data;
     } catch (error) {
       console.error(`Error fetching bank with ID ${bankId}:`, error);
@@ -31,7 +31,7 @@ export const BankService = {
   // Yeni bir banka kartı oluşturur.
   createBank: async (bank: BankRequestDto): Promise<BankResponseDto> => {
     try {
-      const response = await axiosInstance.post<BankResponseDto>('/api/banks', bank);
+      const response = await axiosInstance.post<BankResponseDto>('/v1/banks', bank);
       return response.data;
     } catch (error) {
       console.error('Error creating bank:', error);
@@ -42,7 +42,7 @@ export const BankService = {
   // Mevcut bir banka kartını günceller.
   updateBank: async (bankId: string, bank: BankRequestDto): Promise<BankResponseDto> => {
     try {
-      const response = await axiosInstance.put<BankResponseDto>(`/api/banks/${bankId}`, bank);
+      const response = await axiosInstance.put<BankResponseDto>(`/v1/banks/${bankId}`, bank);
       return response.data;
     } catch (error) {
       console.error(`Error updating bank with ID ${bankId}:`, error);
@@ -53,7 +53,7 @@ export const BankService = {
   // Belirli bir banka kartını siler.
   deleteBank: async (bankId: string): Promise<void> => {
     try {
-      await axiosInstance.delete(`/api/banks/${bankId}`);
+      await axiosInstance.delete(`/v1/banks/${bankId}`);
     } catch (error) {
       console.error(`Error deleting bank with ID ${bankId}:`, error);
       throw error;

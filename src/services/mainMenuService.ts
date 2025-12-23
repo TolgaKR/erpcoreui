@@ -1,7 +1,7 @@
 import { apiRequestWithHeaders } from './api';
 import { MainMenuRequestDto, MainMenuResponseDto } from '../types/mainmenu.ts';
 
-const API_URL = '/main-menus';
+const API_URL = '/v1/main-menus';
 
 // Yeni bir ana menü oluşturur. (POST /api/main-menus)
 export const createMainMenu = (request: MainMenuRequestDto) => {

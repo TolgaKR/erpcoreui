@@ -5,7 +5,7 @@ import {
 import EmployeeTypeModal from '../../modals/employeeType/EmployeeTypeModal';
 import { EmployeeTypeResponseDto, EmployeeTypeRequestDto } from '../../types/employeeType';
 import { EmployeeTypeService } from '../../services/employeeTypeService';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -471,11 +471,11 @@ const EmployeeTypePage: React.FC = () => {
                     </div>
                     <div className="flex items-center text-xs text-gray-600">
                       <Building2 className="w-3 h-3 mr-1" />
-                      <span>Şube: {employeeType.branchName} ({employeeType.branchId})</span>
+                      <span>Şube: {employeeType.branchName}</span>
                     </div>
                     <div className="flex items-center text-xs text-gray-600">
                       <Hash className="w-3 h-3 mr-1" />
-                      <span>Şirket: {employeeType.companyName} ({employeeType.companyId})</span>
+                      <span>Şirket: {employeeType.companyName}</span>
                     </div>
                     <div className="flex items-center text-xs text-gray-600">
                       <User className="w-3 h-3 mr-1" />
@@ -544,11 +544,11 @@ const EmployeeTypePage: React.FC = () => {
                           <div className="text-xs text-gray-900">
                             <div className="flex items-center mb-1">
                               <Building2 className="w-3 h-3 mr-1 text-gray-400" />
-                              Şube: {employeeType.branchName} ({employeeType.branchId})
+                              Şube: {employeeType.branchName}
                             </div>
                             <div className="flex items-center">
                               <Hash className="w-3 h-3 mr-1 text-gray-400" />
-                              Şirket: {employeeType.companyName} ({employeeType.companyId})
+                              Şirket: {employeeType.companyName}
                             </div>
                           </div>
                         </td>

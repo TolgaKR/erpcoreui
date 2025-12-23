@@ -1,7 +1,7 @@
 import { apiRequestWithHeaders } from './api';
 import { CompanyCardRequestDto, CompanyCardResponseDto } from '../types/company.ts';
 
-const API_URL = '/company-cards';
+const API_URL = '/v1/company-cards';
 
 // Yeni bir şirket kartı oluşturur. (POST /api/company-cards)
 export const createCompanyCard = (request: CompanyCardRequestDto) => {

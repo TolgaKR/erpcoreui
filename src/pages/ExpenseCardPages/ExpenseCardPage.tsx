@@ -1,13 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Plus, Search, Filter, Edit, Trash2, Building2, Hash, Download, AlertCircle, CheckCircle, Users, X, User, Calendar
+  Plus, Search, Filter, Edit, Trash2, Download, AlertCircle, CheckCircle, X, Package
 } from 'lucide-react';
 import ExpenseCardModal from '../../modals/expense/ExpenseCardModal';
 import { ExpenseCardResponseDto, ExpenseCardRequestDto } from '../../types/expense';
 import { ExpenseCardService } from '../../services/expenseCardService';
 import { getAllUnits } from '../../services/unitService';
 import { CostMainGroupService } from '../../services/costMainGroupService';
-import { useAuth } from '../../context/AuthContext';
+import { getAllTaxes } from '../../services/taxService';
+import { TaxResponseDto } from '../../types/tax';
+import { useAuth } from '../../context';
 
 interface FormErrors {
   [key: string]: string;
@@ -16,8 +18,6 @@ interface FormErrors {
 interface Filters {
   search: string;
   status: string;
-  branchId: string;
-  companyId: string;
 }
 
 interface Notification {
@@ -57,6 +57,7 @@ const ExpenseCardPage: React.FC = () => {
   const [filteredCards, setFilteredCards] = useState<ExpenseCardResponseDto[]>([]);
   const [units, setUnits] = useState<{ id: string; name: string }[]>([]);
   const [mainGroups, setMainGroups] = useState<{ id: string; name: string }[]>([]);
+  const [taxes, setTaxes] = useState<TaxResponseDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [currentPage, setCurrentPage] = useState(1);
@@ -71,9 +72,7 @@ const ExpenseCardPage: React.FC = () => {
 
   const [filters, setFilters] = useState<Filters>({
     search: '',
-    status: '',
-    branchId: '',
-    companyId: ''
+    status: ''
   });
 
   const showNotification = useCallback((type: 'success' | 'error', message: string) => {
@@ -108,6 +107,22 @@ const ExpenseCardPage: React.FC = () => {
     }
   }, [companyId, showNotification]);
 
+  const fetchTaxes = useCallback(async () => {
+    if (!companyId) return;
+    try {
+      const response = await getAllTaxes(companyId);
+      if (response.ok) {
+        setTaxes(response.data);
+      } else {
+        console.error('Failed to fetch taxes');
+        showNotification('error', 'Vergi oranları yüklenirken bir hata oluştu.');
+      }
+    } catch (error) {
+      console.error('Error fetching taxes:', error);
+      showNotification('error', 'Vergi oranları yüklenirken bir hata oluştu.');
+    }
+  }, [companyId, showNotification]);
+
   const fetchExpenseCards = useCallback(async () => {
     if (!companyId) return;
     setIsLoading(true);
@@ -130,21 +145,20 @@ const ExpenseCardPage: React.FC = () => {
     fetchExpenseCards();
     fetchUnits();
     fetchMainGroups();
-  }, [fetchExpenseCards, fetchUnits, fetchMainGroups]);
+    fetchTaxes();
+  }, [fetchExpenseCards, fetchUnits, fetchMainGroups, fetchTaxes]);
 
   useEffect(() => {
     const filtered = expenseCards.filter(card => {
       const matchesSearch = !filters.search ||
-        card.expenseName.toLowerCase().includes(filters.search.toLowerCase()) ||
-        card.expenseCode.toLowerCase().includes(filters.search.toLowerCase());
+        card.costName.toLowerCase().includes(filters.search.toLowerCase()) ||
+        card.costCode.toLowerCase().includes(filters.search.toLowerCase());
 
       const matchesStatus = !filters.status ||
         (filters.status === 'ACTIVE' && card.isActive) ||
         (filters.status === 'INACTIVE' && !card.isActive);
-      const matchesBranch = !filters.branchId || card.branchId === filters.branchId;
-      const matchesCompany = !filters.companyId || card.companyId === filters.companyId;
 
-      return matchesSearch && matchesStatus && matchesBranch && matchesCompany;
+      return matchesSearch && matchesStatus;
     });
 
     setFilteredCards(filtered);
@@ -183,7 +197,7 @@ const ExpenseCardPage: React.FC = () => {
     setIsLoading(true);
     try {
       if (editingCard) {
-        await ExpenseCardService.updateExpenseCard(editingCard.expenseId, formData);
+        await ExpenseCardService.updateExpenseCard(editingCard.costId, formData);
         showNotification('success', 'Masraf kartı güncellendi');
       } else {
         await ExpenseCardService.createExpenseCard(formData);
@@ -301,11 +315,11 @@ const ExpenseCardPage: React.FC = () => {
         </div>
 
         {/* Statistics Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-6 gap-3 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
           <div className="bg-white rounded border p-3">
             <div className="flex items-center">
               <div className="p-1.5 bg-slate-100 rounded mr-3">
-                <Building2 className="w-4 h-4 text-slate-600" />
+                <Package className="w-4 h-4 text-slate-600" />
               </div>
               <div>
                 <p className="text-xs text-gray-600">Toplam</p>
@@ -339,94 +353,30 @@ const ExpenseCardPage: React.FC = () => {
               </div>
             </div>
           </div>
-          <div className="bg-white rounded border p-3">
-            <div className="flex items-center">
-              <div className="p-1.5 bg-blue-100 rounded mr-3">
-                <Building2 className="w-4 h-4 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-600">Şirket</p>
-                <p className="text-lg font-semibold text-gray-900">
-                  {new Set(expenseCards.map(c => c.companyId)).size}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-white rounded border p-3">
-            <div className="flex items-center">
-              <div className="p-1.5 bg-purple-100 rounded mr-3">
-                <Users className="w-4 h-4 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-600">Şube</p>
-                <p className="text-lg font-semibold text-gray-900">
-                  {new Set(expenseCards.map(c => c.branchId)).size}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-white rounded border p-3">
-            <div className="flex items-center">
-              <div className="p-1.5 bg-slate-100 rounded mr-3">
-                <Hash className="w-4 h-4 text-slate-600" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-600">Ana Grup</p>
-                <p className="text-lg font-semibold text-gray-900">
-                  {new Set(expenseCards.filter(c => c.mainGroupId).map(c => c.mainGroupId)).size}
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* Filters */}
         <div className="bg-white rounded border p-4 mb-4">
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
             <div className="relative">
-              <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-gray-400 w-3 h-3" />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               <input
                 type="text"
                 placeholder="Masraf kartı ara..."
                 value={filters.search}
                 onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
-                className="pl-7 w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
+                className="w-full pl-10 pr-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
               />
             </div>
             <select
-              value={filters.branchId}
-              onChange={(e) => setFilters(prev => ({ ...prev, branchId: e.target.value }))}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
-            >
-              <option value="">Tüm Şubeler</option>
-              {Array.from(new Set(expenseCards.map(c => c.branchId))).map(id => (
-                <option key={id} value={id}>Şube {id}</option>
-              ))}
-            </select>
-            <select
-              value={filters.companyId}
-              onChange={(e) => setFilters(prev => ({ ...prev, companyId: e.target.value }))}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
-            >
-              <option value="">Tüm Şirketler</option>
-              {/* TODO: Fetch companies dynamically */}
-              {Array.from(new Set(expenseCards.map(c => c.companyId))).map(id => (
-                <option key={id} value={id}>Şirket {id}</option>
-              ))}
-            </select>
-            <select
               value={filters.status}
               onChange={(e) => setFilters(prev => ({ ...prev, status: e.target.value }))}
-              className="border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-slate-400"
+              className="px-4 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-transparent"
             >
               <option value="">Tüm Durumlar</option>
               <option value="ACTIVE">Aktif</option>
               <option value="INACTIVE">Pasif</option>
             </select>
-            <div className="text-xs text-gray-600 flex items-center">
-              <Filter className="w-3 h-3 mr-1" />
-              {filteredCards.length} kayıt
-            </div>
           </div>
         </div>
 
@@ -439,7 +389,7 @@ const ExpenseCardPage: React.FC = () => {
         ) : filteredCards.length === 0 ? (
           <div className="bg-white rounded-lg border p-12 text-center shadow-sm">
             <div className="text-gray-400 mb-4">
-              <Building2 className="w-16 h-16 mx-auto" />
+              <Package className="w-16 h-16 mx-auto" />
             </div>
             <h3 className="text-lg font-medium text-gray-900 mb-2">Masraf kartı bulunamadı</h3>
             <p className="text-gray-600 mb-6">
@@ -461,16 +411,11 @@ const ExpenseCardPage: React.FC = () => {
             {/* Cards View */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mb-4">
               {currentItems.map((card) => (
-                <div key={card.expenseId} className="bg-white rounded border hover:shadow-sm transition-shadow p-3">
-                  <div className="flex justify-between items-start mb-3">
-                    <div className="flex items-center">
-                      <div className="p-1 bg-slate-100 rounded border border-slate-200 mr-2">
-                        <Building2 className="w-3 h-3" />
-                      </div>
-                      <span className={`px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(card.isActive)}`}>
-                        {card.expenseCode}
-                      </span>
-                    </div>
+                <div key={card.costId} className="bg-white rounded border hover:shadow-sm transition-shadow p-3">
+                  <div className="flex justify-between items-start mb-2">
+                    <span className="px-2 py-0.5 rounded text-xs font-medium border bg-slate-100 text-slate-700 border-slate-200">
+                      Masraf Kartı
+                    </span>
                     <div className="flex space-x-1">
                       <button
                         onClick={() => handleEdit(card)}
@@ -480,7 +425,7 @@ const ExpenseCardPage: React.FC = () => {
                         <Edit className="w-3 h-3" />
                       </button>
                       <button
-                        onClick={() => handleDelete(card.expenseId)}
+                        onClick={() => handleDelete(card.costId)}
                         disabled={isLoading}
                         className="text-red-600 hover:text-red-800 disabled:opacity-50"
                       >
@@ -488,37 +433,24 @@ const ExpenseCardPage: React.FC = () => {
                       </button>
                     </div>
                   </div>
-
-                  <div className="mb-3">
-                    <p className="text-xs text-gray-500 font-mono mb-1">{card.expenseCode}</p>
-                    <h3 className="font-medium text-gray-900 text-sm leading-tight">{card.expenseName}</h3>
-                  </div>
-
-                  <div className="space-y-1 mb-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-gray-600">Durum:</span>
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${
-                        card.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-red-100 text-red-700 border-red-200'
-                      }`}>
-                        {card.isActive ? 'Aktif' : 'Pasif'}
-                      </span>
+                  
+                  <div className="space-y-1.5 mb-2">
+                    <div className="text-xs text-gray-500">
+                      <span className="font-medium text-gray-700">Masraf Kodu:</span> {card.costCode || 'N/A'}
                     </div>
-                    <div className="flex items-center text-xs text-gray-600">
-                      <Building2 className="w-3 h-3 mr-1" />
-                      <span>Şube: {card.branchName} ({card.branchId})</span>
-                    </div>
-                    <div className="flex items-center text-xs text-gray-600">
-                      <Hash className="w-3 h-3 mr-1" />
-                      <span>Şirket: {card.companyName} ({card.companyId})</span>
-                    </div>
-                    <div className="flex items-center text-xs text-gray-600">
-                      <User className="w-3 h-3 mr-1" />
-                      <span>Oluşturan: {card.createdUserCode}</span>
+                    <h3 className="font-medium text-gray-900 text-sm">{card.costName || 'İsimsiz'}</h3>
+                    <div className="text-xs text-gray-500">
+                      <span className="font-medium text-gray-700">KDV:</span> %{card.taxRate ?? 0}
                     </div>
                   </div>
 
-                  <div className="text-xs text-gray-500 border-t pt-2">
-                    <p>{formatDate(card.creationDate)}</p>
+                  <div className="flex items-center justify-between border-t pt-2">
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${getStatusColor(card.isActive)}`}>
+                      {card.isActive ? 'Aktif' : 'Pasif'}
+                    </span>
+                    <span className="text-xs text-gray-500">
+                      {formatDate(card.creationDate)}
+                    </span>
                   </div>
                 </div>
               ))}
@@ -551,7 +483,7 @@ const ExpenseCardPage: React.FC = () => {
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
                     {currentItems.map((card) => (
-                      <tr key={card.expenseId} className="hover:bg-gray-50">
+                      <tr key={card.costId} className="hover:bg-gray-50">
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="flex items-center">
                             <div className="p-1 bg-slate-100 rounded mr-3">
@@ -559,10 +491,10 @@ const ExpenseCardPage: React.FC = () => {
                             </div>
                             <div>
                               <div className="text-sm font-medium text-gray-900">
-                                {card.expenseCode}
+                                {card.costCode}
                               </div>
                               <div className="text-xs text-gray-500">
-                                {card.expenseName}
+                                {card.costName}
                               </div>
                             </div>
                           </div>
@@ -607,7 +539,7 @@ const ExpenseCardPage: React.FC = () => {
                             <Edit className="w-3 h-3" />
                             </button>
                             <button
-                              onClick={() => handleDelete(card.expenseId)}
+                              onClick={() => handleDelete(card.costId)}
                               disabled={isLoading}
                             className="text-red-600 hover:text-red-800 disabled:opacity-50"
                             >
@@ -664,6 +596,7 @@ const ExpenseCardPage: React.FC = () => {
           errors={formErrors}
           units={units}
           mainGroups={mainGroups}
+          taxes={taxes}
         />
       </div>
     </div>

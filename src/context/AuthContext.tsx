@@ -1,26 +1,16 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback } from 'react';
+import React, { useState, useEffect, ReactNode, useRef, useCallback } from 'react';
 import type { User as AppUser } from '../types/auth';
 import { jwtDecode } from 'jwt-decode';
+import { AuthContext } from './authContextTypes';
+import type { AuthContextType } from './authContextTypes';
+import * as UserService from '../services/userService';
 
-interface AuthContextType {
-  isAuthenticated: boolean;
-  token: string | null;
-  user: AppUser | null;
-  login: (token: string, userData: AppUser) => void;
-  logout: () => void;
-  loading: boolean;
-  resetIdleTimer: () => void; // Idle timer'ı sıfırlamak için
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
+// Extend Window interface to include optional showNotification
+declare global {
+  interface Window {
+    showNotification?: (type: string, message: string) => void;
   }
-  return context;
-};
+}
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -58,6 +48,28 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     clearWarningTimer();
   }, [clearIdleTimer, clearWarningTimer]);
 
+  // logout fonksiyonu, startIdleTimer'dan önce tanımlanmalı
+  const logout = useCallback(() => {
+    // Tüm timer'ları temizle
+    clearAllTimers();
+    
+    // Theme'i koru, diğer herşeyi temizle
+    const theme = localStorage.getItem('theme');
+    
+    // Tüm localStorage'ı temizle
+    localStorage.clear();
+    
+    // Theme'i geri yükle
+    if (theme) {
+      localStorage.setItem('theme', theme);
+    }
+    
+    setToken(null);
+    setUser(null);
+    setIsAuthenticated(false);
+    window.location.href = '/signin'; // Logout sonrası signin sayfasına yönlendir
+  }, [clearAllTimers]);
+
   // Warning timer'ı başlat
   const startWarningTimer = useCallback(() => {
     clearWarningTimer();
@@ -73,7 +85,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
       }, IDLE_TIMEOUT - WARNING_TIME);
     }
-  }, [isAuthenticated, clearWarningTimer]);
+  }, [isAuthenticated, clearWarningTimer, IDLE_TIMEOUT, WARNING_TIME]);
 
   // Idle timer'ı başlat
   const startIdleTimer = useCallback(() => {
@@ -83,11 +95,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       idleTimerRef.current = setTimeout(() => {
         console.log('⏰ 15 dakika idle timeout - otomatik logout');
         logout();
-        // Kullanıcıyı login sayfasına yönlendir
-        window.location.href = '/login';
       }, IDLE_TIMEOUT);
     }
-  }, [isAuthenticated, clearIdleTimer]);
+  }, [isAuthenticated, clearIdleTimer, logout, IDLE_TIMEOUT]);
 
   // Timer'ları sıfırla (kullanıcı aktivitesi olduğunda)
   const resetIdleTimer = useCallback(() => {
@@ -118,6 +128,40 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         setToken(storedToken);
         setUser(userWithIds);
         setIsAuthenticated(true);
+
+        // Profil / yetkileri backend'den güncelle (authorizedMenuCodes + role)
+        // Bu sayede admin yetki atadıktan sonra kullanıcı sayfayı yenileyince menüler güncellenir.
+        (async () => {
+          const meRes = await UserService.getMe();
+          if (meRes.ok) {
+            const me = meRes.data;
+            const refreshedUser: AppUser = {
+              ...(userWithIds as AppUser),
+              id: me.userId,
+              userId: me.userId,
+              username: me.userUsername,
+              userName: me.userName,
+              userSurname: me.userSurname,
+              userCode: me.userCode,
+              userUsername: me.userUsername,
+              isActive: me.isActive,
+              companyId: me.companyId,
+              branchId: me.branchId,
+              userDepartmentId: me.userDepartmentId,
+              role: me.userRole,
+              authorizedMenuCodes: me.authorizedMenuCodes || [],
+            };
+            localStorage.setItem('user', JSON.stringify(refreshedUser));
+            setUser(refreshedUser);
+          } else if (meRes.status === 401) {
+            // Token invalid -> temizle
+            localStorage.removeItem('authToken');
+            localStorage.removeItem('user');
+            setToken(null);
+            setUser(null);
+            setIsAuthenticated(false);
+          }
+        })();
       } catch (error) {
         console.error('Token decode hatası:', error);
         // Hatalı token varsa temizle
@@ -155,9 +199,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       });
       clearAllTimers();
     };
-  }, [isAuthenticated, resetIdleTimer, startIdleTimer, clearIdleTimer]);
+  }, [isAuthenticated, resetIdleTimer, startIdleTimer, clearAllTimers, startWarningTimer]);
 
-  const login = (newToken: string, userData: AppUser) => {
+  const login = useCallback((newToken: string, userData: AppUser) => {
     // Token'dan id'leri çek
     const decoded: Record<string, unknown> = jwtDecode(newToken);
     const companyId = typeof decoded.companyId === 'string' ? decoded.companyId : '';
@@ -174,27 +218,33 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     
     // Login sonrası idle timer'ı başlat
     startIdleTimer();
-  };
 
-  const logout = () => {
-    // Tüm timer'ları temizle
-    clearAllTimers();
-    
-    // Theme'i koru, diğer herşeyi temizle
-    const theme = localStorage.getItem('theme');
-    
-    // Tüm localStorage'ı temizle
-    localStorage.clear();
-    
-    // Theme'i geri yükle
-    if (theme) {
-      localStorage.setItem('theme', theme);
-    }
-    
-    setToken(null);
-    setUser(null);
-    setIsAuthenticated(false);
-  };
+    // Login sonrası profili backend'den çek (yetkiler/rol güncel olsun)
+    (async () => {
+      const meRes = await UserService.getMe();
+      if (meRes.ok) {
+        const me = meRes.data;
+        const refreshedUser: AppUser = {
+          ...(userWithIds as AppUser),
+          id: me.userId,
+          userId: me.userId,
+          username: me.userUsername,
+          userName: me.userName,
+          userSurname: me.userSurname,
+          userCode: me.userCode,
+          userUsername: me.userUsername,
+          isActive: me.isActive,
+          companyId: me.companyId,
+          branchId: me.branchId,
+          userDepartmentId: me.userDepartmentId,
+          role: me.userRole,
+          authorizedMenuCodes: me.authorizedMenuCodes || [],
+        };
+        localStorage.setItem('user', JSON.stringify(refreshedUser));
+        setUser(refreshedUser);
+      }
+    })();
+  }, [startIdleTimer]);
 
   const value: AuthContextType = {
     isAuthenticated,

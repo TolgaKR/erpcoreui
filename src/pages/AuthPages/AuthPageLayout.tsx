@@ -3,25 +3,29 @@ import ThemeTogglerTwo from "../../components/common/ThemeTogglerTwo";
 
 export default function AuthLayout({
   children,
+  title = "Klovo ERP Sistemi",
+  subtitle = "Hesabınıza giriş yapın",
 }: {
   children: React.ReactNode;
+  title?: string;
+  subtitle?: string;
 }) {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8">
+        <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-800 shadow-theme-md p-8">
           {/* Logo */}
           <div className="text-center mb-8">
-            <div className="w-16 h-16 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-xl mx-auto mb-4 flex items-center justify-center">
+            <div className="w-14 h-14 bg-brand-500 rounded-xl mx-auto mb-4 flex items-center justify-center shadow-theme-sm">
               <svg className="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
               </svg>
             </div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              CoreUI Dashboard
+              {title}
             </h1>
             <p className="text-gray-600 dark:text-gray-400 mt-2">
-              Hesabınıza giriş yapın
+              {subtitle}
             </p>
           </div>
           

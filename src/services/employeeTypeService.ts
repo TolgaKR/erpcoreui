@@ -1,7 +1,7 @@
 import axiosInstance from '../config/axiosConfig';
 import { EmployeeTypeRequestDto, EmployeeTypeResponseDto } from '../types/employeeType';
 
-const API_URL = '/api/employee-types';
+const API_URL = '/v1/employee-types';
 
 export const EmployeeTypeService = {
   // Belirli bir şirkete ait tüm çalışan tipi kartlarını getirir.
